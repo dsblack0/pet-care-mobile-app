@@ -40,6 +40,8 @@ import type { User } from "@/types/firestore";
 /** Activities where "How long?" applies. */
 
 
+const EMPTY_WALK_POINTS: NonNullable<Memory["walkRoute"]>["points"] = [];
+
 export default function LogScreen() {
   const [family, setFamily] = useState<User[]>([]);
   const [challenges, setChallenges] = useState<Challenge[]>([]);
@@ -205,7 +207,7 @@ export default function LogScreen() {
             <ActivityGrid selected={activity} onSelect={value => { setActivity(value); if (value !== "Walk") setWalkRoute(null); }} />
             {activity === "Walk" && <View style={styles.challengePreview}>
               <Text style={styles.challengePreviewTitle}>Walk route (optional)</Text>
-              {walkRoute ? <><RoutePreview points={walkRoute.points}/><Text style={styles.challengePreviewDetail}>{(walkRoute.distanceMeters / 1609.344).toFixed(2)} mi recorded</Text><Pressable onPress={() => setWalkRoute(null)}><Text style={styles.challengePreviewName}>Remove route</Text></Pressable></> : <><Text style={styles.challengePreviewDetail}>Log a memory as usual, or record your GPS route.</Text><Pressable style={styles.button} onPress={() => setRecording(true)}><Text style={styles.buttonText}>Record walk</Text></Pressable></>}
+              {walkRoute ? <><RoutePreview points={walkRoute.points}/><Text style={styles.challengePreviewDetail}>{(walkRoute.distanceMeters / 1609.344).toFixed(2)} mi recorded</Text><Pressable onPress={() => setWalkRoute(null)}><Text style={styles.challengePreviewName}>Remove route</Text></Pressable></> : <>{!recording && <RoutePreview points={EMPTY_WALK_POINTS}/>}<Text style={styles.challengePreviewDetail}>Log a memory as usual, or record your GPS route.</Text><Pressable style={styles.button} onPress={() => setRecording(true)}><Text style={styles.buttonText}>Record walk</Text></Pressable></>}
             </View>}
             {recording && <WalkRecorder onCancel={() => setRecording(false)} onFinish={route => { setRecording(false); setWalkRoute(route); setOccurredAt(new Date(route.startedAtMs)); setDuration("custom"); setCustomMinutes(String(Math.max(1, Math.round(route.durationSeconds / 60)))); }} />}
             {activity === "Other" && (
