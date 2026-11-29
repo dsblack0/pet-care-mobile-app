@@ -1,3 +1,4 @@
+import { RoutePreview } from "@/components/walk/RoutePreview";
 import { doc, updateDoc } from "firebase/firestore";
 import { db } from "../../../../firebaseConfig";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -154,6 +155,7 @@ export default function MemoryDetailScreen() {
                 {!location && !!memory.location && resolvingLocation && <View style={styles.info}><ActivityIndicator size="small" color={colors.primary} /></View>}
                 {!location && !!memory.location && locationLookupFailed && <Pressable onPress={retryLocation} style={styles.info} accessibilityRole="button" accessibilityLabel="Retry finding saved memory address"><Ionicons name="location-outline" size={16} color={colors.primary} /><Text style={styles.infoText}>Find address</Text></Pressable>}
               </View>
+              {memory.activityType === "Walk" && memory.walkRoute && memory.walkRoute.points.length > 1 && <View style={styles.withSection}><Text style={styles.withTitle}>Walk route</Text><RoutePreview points={memory.walkRoute.points}/><Text style={styles.body}>{(memory.walkRoute.distanceMeters / 1609.344).toFixed(2)} mi · {Math.floor(memory.walkRoute.durationSeconds / 60)} min {memory.walkRoute.durationSeconds % 60} sec</Text></View>}
               {companions.length > 0 && <View style={styles.withSection}><Text style={styles.withTitle}>With</Text><View style={styles.people}>{companions.map((ref) => <Person key={ref.id} user={page?.usersById[ref.id]} />)}</View></View>}
             </View>
           </View>

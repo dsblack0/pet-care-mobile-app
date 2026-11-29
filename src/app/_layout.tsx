@@ -1,3 +1,4 @@
+import "@/lib/walkSession";
 import {
   Nunito_700Bold,
   Nunito_800ExtraBold,

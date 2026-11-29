@@ -1,3 +1,5 @@
+import { WalkRecorder } from "@/components/walk/WalkRecorder";
+import { RoutePreview } from "@/components/walk/RoutePreview";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
@@ -43,6 +45,8 @@ export default function LogScreen() {
   const [challenges, setChallenges] = useState<Challenge[]>([]);
   const [existingMemories, setExistingMemories] = useState<Memory[]>([]);
 
+  const [recording, setRecording] = useState(false);
+  const [walkRoute, setWalkRoute] = useState<Memory["walkRoute"]>(null);
   const [activity, setActivity] = useState<string | null>(null);
   const [duration, setDuration] = useState<number | "custom" | null>(null);
   const [otherActivity, setOtherActivity] = useState("");
@@ -77,6 +81,7 @@ export default function LogScreen() {
 
   const resetForm = () => {
     setActivity(null);
+    setWalkRoute(null);
     setDuration(null);
     setOtherActivity("");
     setCustomMinutes("");
@@ -90,6 +95,7 @@ export default function LogScreen() {
 
   const selectPet = (id: string) => {
     if (id === petId) return;
+    setWalkRoute(null);
     selectedPetStore.set(id);
     setParticipants([currentUserId()]);
   };
@@ -124,6 +130,7 @@ export default function LogScreen() {
     setError(null);
     try {
       await logActivity({
+        walkRoute: activity === "Walk" ? walkRoute : null,
         petId: pet.petId,
         createdBy: currentUserId(),
         activityType: activity,
@@ -195,7 +202,12 @@ export default function LogScreen() {
               title={`What did ${pet?.name ?? "your pet"} do?`}
               hint="Required"
             />
-            <ActivityGrid selected={activity} onSelect={setActivity} />
+            <ActivityGrid selected={activity} onSelect={value => { setActivity(value); if (value !== "Walk") setWalkRoute(null); }} />
+            {activity === "Walk" && <View style={styles.challengePreview}>
+              <Text style={styles.challengePreviewTitle}>Walk route (optional)</Text>
+              {walkRoute ? <><RoutePreview points={walkRoute.points}/><Text style={styles.challengePreviewDetail}>{(walkRoute.distanceMeters / 1609.344).toFixed(2)} mi recorded</Text><Pressable onPress={() => setWalkRoute(null)}><Text style={styles.challengePreviewName}>Remove route</Text></Pressable></> : <><Text style={styles.challengePreviewDetail}>Log a memory as usual, or record your GPS route.</Text><Pressable style={styles.button} onPress={() => setRecording(true)}><Text style={styles.buttonText}>Record walk</Text></Pressable></>}
+            </View>}
+            {recording && <WalkRecorder onCancel={() => setRecording(false)} onFinish={route => { setRecording(false); setWalkRoute(route); setOccurredAt(new Date(route.startedAtMs)); setDuration("custom"); setCustomMinutes(String(Math.max(1, Math.round(route.durationSeconds / 60)))); }} />}
             {activity === "Other" && (
               <TextInput style={styles.otherInput} value={otherActivity} onChangeText={setOtherActivity} placeholder="What activity did you do?" placeholderTextColor={colors.textMuted} maxLength={100} accessibilityLabel="Custom activity name" />
             )}

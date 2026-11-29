@@ -45,6 +45,7 @@ export async function fetchPointsTable(): Promise<Record<string, number>> {
 
 /** What the Log Activity form collects. IDs are plain strings; refs are made here. */
 export type LogActivityInput = {
+  walkRoute?: Memory["walkRoute"];
   petId: string;
   createdBy: string;
   activityType: string;
@@ -136,6 +137,7 @@ export async function logActivity(input: LogActivityInput): Promise<Memory> {
     const nextLevel = levelForTotal(levels, newTotal);
     tx.set(doc(db, "memories", memoryId), {
       ...newMemory,
+      ...(input.activityType === "Walk" && input.walkRoute ? { walkRoute: input.walkRoute } : {}),
       ...(input.customActivityName ? { customActivityName: input.customActivityName } : {}),
       ...(locationLabel ? { locationLabel } : {}),
     });
@@ -152,7 +154,7 @@ export async function logActivity(input: LogActivityInput): Promise<Memory> {
       });
     }
   });
-  const memory: Memory = { memoryId, ...newMemory };
+  const memory: Memory = { memoryId, ...newMemory, walkRoute: input.activityType === "Walk" ? input.walkRoute : null };
   dataVersionStore.set(dataVersionStore.get() + 1);
   return memory;
 }
