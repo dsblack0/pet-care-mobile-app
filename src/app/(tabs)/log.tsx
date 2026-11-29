@@ -1,3 +1,5 @@
+import { RoutePicker } from "@/components/walk/RoutePicker";
+import type { SavedWalk } from "@/lib/savedWalks";
 import { WalkRecorder } from "@/components/walk/WalkRecorder";
 import { RoutePreview } from "@/components/walk/RoutePreview";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -40,13 +42,13 @@ import type { User } from "@/types/firestore";
 /** Activities where "How long?" applies. */
 
 
-const EMPTY_WALK_POINTS: NonNullable<Memory["walkRoute"]>["points"] = [];
-
 export default function LogScreen() {
   const [family, setFamily] = useState<User[]>([]);
   const [challenges, setChallenges] = useState<Challenge[]>([]);
   const [existingMemories, setExistingMemories] = useState<Memory[]>([]);
 
+  const [pickingRoute,setPickingRoute]=useState(false);
+  const [reference,setReference]=useState<SavedWalk|null>(null);
   const [recording, setRecording] = useState(false);
   const [walkRoute, setWalkRoute] = useState<Memory["walkRoute"]>(null);
   const [activity, setActivity] = useState<string | null>(null);
@@ -207,9 +209,10 @@ export default function LogScreen() {
             <ActivityGrid selected={activity} onSelect={value => { setActivity(value); if (value !== "Walk") setWalkRoute(null); }} />
             {activity === "Walk" && <View style={styles.challengePreview}>
               <Text style={styles.challengePreviewTitle}>Walk route (optional)</Text>
-              {walkRoute ? <><RoutePreview points={walkRoute.points}/><Text style={styles.challengePreviewDetail}>{(walkRoute.distanceMeters / 1609.344).toFixed(2)} mi recorded</Text><Pressable onPress={() => setWalkRoute(null)}><Text style={styles.challengePreviewName}>Remove route</Text></Pressable></> : <>{!recording && <RoutePreview points={EMPTY_WALK_POINTS}/>}<Text style={styles.challengePreviewDetail}>Log a memory as usual, or record your GPS route.</Text><Pressable style={styles.button} onPress={() => setRecording(true)}><Text style={styles.buttonText}>Record walk</Text></Pressable></>}
+              {walkRoute ? <><RoutePreview points={walkRoute.points}/><Text style={styles.challengePreviewDetail}>{(walkRoute.distanceMeters / 1609.344).toFixed(2)} mi recorded</Text><Pressable onPress={() => setWalkRoute(null)}><Text style={styles.challengePreviewName}>Remove route</Text></Pressable></> : <><Text style={styles.challengePreviewDetail}>Log a memory as usual, or record your GPS route.</Text><Pressable style={styles.button} onPress={() => {setReference(null);setRecording(true);}}><Text style={styles.buttonText}>Record walk</Text></Pressable><Pressable style={styles.button} onPress={()=>setPickingRoute(true)}><Text style={styles.buttonText}>Follow a past route</Text></Pressable></>}
             </View>}
-            {recording && <WalkRecorder onCancel={() => setRecording(false)} onFinish={route => { setRecording(false); setWalkRoute(route); setOccurredAt(new Date(route.startedAtMs)); setDuration("custom"); setCustomMinutes(String(Math.max(1, Math.round(route.durationSeconds / 60)))); }} />}
+            {pickingRoute && petId && auth.currentUser && <RoutePicker uid={auth.currentUser.uid} petId={petId} onClose={()=>setPickingRoute(false)} onChoose={w=>{setReference(w);setPickingRoute(false);setRecording(true);}}/>}
+            {recording && <WalkRecorder reference={reference?.route} onCancel={() => setRecording(false)} onFinish={route => { setRecording(false); setWalkRoute(route); setOccurredAt(new Date(route.startedAtMs)); setDuration("custom"); setCustomMinutes(String(Math.max(1, Math.round(route.durationSeconds / 60)))); }} />}
             {activity === "Other" && (
               <TextInput style={styles.otherInput} value={otherActivity} onChangeText={setOtherActivity} placeholder="What activity did you do?" placeholderTextColor={colors.textMuted} maxLength={100} accessibilityLabel="Custom activity name" />
             )}

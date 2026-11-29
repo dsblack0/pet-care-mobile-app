@@ -1,3 +1,4 @@
+import { saveWalk, removeSavedWalk, savedWalks, validPoints } from "@/lib/savedWalks";
 import { RoutePreview } from "@/components/walk/RoutePreview";
 import { doc, updateDoc } from "firebase/firestore";
 import { db } from "../../../../firebaseConfig";
@@ -62,6 +63,25 @@ export default function MemoryDetailScreen() {
   }, [pet?.petId, memoryId, dataVersion]);
   const memory = page?.memories.find((item) => item.memoryId === memoryId);
   const date = memory ? toDate(memory.occurredAt) : null;
+  const [bookmarked, setBookmarked] = useState(false);
+  const [bookmarkBusy, setBookmarkBusy] = useState(false);
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    setBookmarked(false);
+    if (pet?.petId && memory?.memoryId) void savedWalks(currentUserId(), pet.petId).then(items => { if (active) setBookmarked(items.some(w => w.id === memory.memoryId)); }).catch(() => {});
+    return () => { active = false; };
+  }, [pet?.petId, memory?.memoryId]));
+  async function toggleBookmark() {
+    if (!pet || !memory?.walkRoute || bookmarkBusy) return;
+    setBookmarkBusy(true);
+    try {
+      if (bookmarked) await removeSavedWalk(currentUserId(), pet.petId, memory.memoryId);
+      else await saveWalk(currentUserId(), pet.petId, {id:memory.memoryId,name:`Walk · ${date?.toLocaleDateString() ?? "Past walk"}`,route:memory.walkRoute});
+      setBookmarked(!bookmarked);
+    } catch(e) { Alert.alert("Could not update route", String(e)); }
+    finally { setBookmarkBusy(false); }
+  }
+
   const companions = memory?.participants.filter((p) => p.id !== memory.createdBy.id) ?? [];
   // A location chip is only shown for memories that actually contain a place.
   // Use the saved readable label immediately; resolve legacy coordinates when needed.
@@ -155,7 +175,7 @@ export default function MemoryDetailScreen() {
                 {!location && !!memory.location && resolvingLocation && <View style={styles.info}><ActivityIndicator size="small" color={colors.primary} /></View>}
                 {!location && !!memory.location && locationLookupFailed && <Pressable onPress={retryLocation} style={styles.info} accessibilityRole="button" accessibilityLabel="Retry finding saved memory address"><Ionicons name="location-outline" size={16} color={colors.primary} /><Text style={styles.infoText}>Find address</Text></Pressable>}
               </View>
-              {memory.activityType === "Walk" && memory.walkRoute && memory.walkRoute.points.length > 1 && <View style={styles.withSection}><Text style={styles.withTitle}>Walk route</Text><RoutePreview points={memory.walkRoute.points}/><Text style={styles.body}>{(memory.walkRoute.distanceMeters / 1609.344).toFixed(2)} mi · {Math.floor(memory.walkRoute.durationSeconds / 60)} min {memory.walkRoute.durationSeconds % 60} sec</Text></View>}
+              {memory.walkRoute && <View style={styles.withSection}><Text style={styles.withTitle}>Walk route</Text>{validPoints(memory.walkRoute.points).length ? <RoutePreview points={memory.walkRoute.points}/> : null}<Text style={styles.body}>{(memory.walkRoute.distanceMeters / 1609.344).toFixed(2)} mi · {Math.floor(memory.walkRoute.durationSeconds / 60)} min {memory.walkRoute.durationSeconds % 60} sec</Text>{validPoints(memory.walkRoute.points).length>1 && pet ? <Pressable disabled={bookmarkBusy} onPress={()=>void toggleBookmark()} accessibilityRole="button" accessibilityState={{selected:bookmarked,disabled:bookmarkBusy}} style={{flexDirection:'row',alignItems:'center',gap:8,paddingVertical:12}}><Ionicons name={bookmarked?'bookmark':'bookmark-outline'} size={22} color={colors.primary}/><Text style={{color:colors.primary,fontFamily:fonts.subheading}}>{bookmarked?'Saved route · Unsave':'Save route'}</Text></Pressable> : <Text style={styles.body}>No route available.</Text>}</View>}
               {companions.length > 0 && <View style={styles.withSection}><Text style={styles.withTitle}>With</Text><View style={styles.people}>{companions.map((ref) => <Person key={ref.id} user={page?.usersById[ref.id]} />)}</View></View>}
             </View>
           </View>
