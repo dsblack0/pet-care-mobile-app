@@ -3,6 +3,7 @@
  */
 import type { Challenge, Memory } from "@/types/firestore";
 import { toDate } from "@/lib/homeData";
+import { localDayKey } from "@/lib/format";
 
 export function progressFromMemories(challenge: Challenge, memories: Memory[]) {
   const start = toDate(challenge.startDate).getTime();
@@ -20,7 +21,8 @@ export function progressFromMemories(challenge: Challenge, memories: Memory[]) {
   if (type === "minutes" || type === "duration") {
     progress = matches.reduce((sum, m) => sum + Math.max(0, m.durationMinutes ?? 0), 0);
   } else if (type === "daily") {
-    progress = new Set(matches.map((m) => toDate(m.occurredAt).toISOString().slice(0, 10))).size;
+    // Count calendar days on the phone, not UTC days.
+    progress = new Set(matches.map((m) => localDayKey(toDate(m.occurredAt)))).size;
   } else if (type === "unique_participants") {
     progress = ids.size;
   } else if (type === "shared_activities" || challenge.jointActivity) {

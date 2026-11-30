@@ -21,7 +21,7 @@ import {
   userRef,
 } from "@/lib/db";
 import { currentUserId } from "@/lib/auth";
-import { sundayUTC, weekEnd } from "@/lib/weeklyChallenges";
+import { currentWeek, weekEnd } from "@/lib/format";
 import { toDate } from "@/lib/homeData";
 import { dataVersionStore } from "@/lib/store";
 import type {
@@ -268,7 +268,7 @@ export async function createManualChallenge(
     throw new Error("Choose how the challenge is counted.");
   if (!input.activityType) throw new Error("Choose what the challenge is for.");
   const fields = checkEdits(input);
-  const week = sundayUTC(new Date());
+  const week = currentWeek();
   const ref = await addDoc(collection(db, "challenges"), {
     petId: petRef(petId),
     ...fields,

@@ -3,7 +3,8 @@ import { progressFromMemories } from "@/lib/challengeProgress";
 
 /** A challenge pays its reward while complete; reversing completion reverses the reward. */
 export function challengeChanges(challenges: Challenge[], memories: Memory[]) {
-  return challenges.filter(c => c.completionStatus !== "cancelled").map(challenge => {
+  // Cancelled and expired challenges are closed; logging must not reopen them.
+  return challenges.filter(c => c.completionStatus !== "cancelled" && c.completionStatus !== "expired").map(challenge => {
     const { progress, completedBy } = progressFromMemories(challenge, memories);
     const complete = progress >= challenge.goal;
     const wasComplete = challenge.completionStatus === "completed";
