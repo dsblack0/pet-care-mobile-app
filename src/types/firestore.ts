@@ -36,6 +36,8 @@ export type Challenge = {
   generatedBy?: string;
   /** Week (Sunday, YYYY-MM-DD) a generated set belongs to. Missing on older challenges. */
   generationWeek?: string;
+  /** When it was saved. Logs that happened before this don't count. Missing on older challenges. */
+  createdAt?: Timestamp;
   /** Why the owner cancelled it. Missing on older challenges. */
   cancelReason?: string | null;
 };

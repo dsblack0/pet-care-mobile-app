@@ -275,6 +275,7 @@ export async function createManualChallenge(
     completedBy: [],
     completedAt: null,
     completionStatus: "in_progress",
+    createdAt: Timestamp.now(),
     startDate: Timestamp.now(),
     endDate: Timestamp.fromDate(weekEnd(week)),
     progress: 0,
