@@ -11,9 +11,12 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { LogFeedbackBanner } from "@/components/challenges/LogFeedbackBanner";
 import { HomeHeader } from "@/components/home/HomeHeader";
+import { LevelRewardCard } from "@/components/home/LevelRewardCard";
 import { HALO_SIZE, PetCard } from "@/components/home/PetCard";
-import { RecentCard } from "@/components/home/RecentCard";
-import { TodayCard } from "@/components/home/TodayCard";
+import {
+  TodayMomentsCard,
+  UpcomingCareCard,
+} from "@/components/home/TodayCard";
 import { WeeklyChallengeCard } from "@/components/home/WeeklyChallengeCard";
 import { PetFace } from "@/components/pet/PetFace";
 import { colors, fonts } from "@/constants/theme";
@@ -61,6 +64,19 @@ export default function HomeScreen() {
     ? getCareRows(data.schedules, data.memories, data.usersById)
     : [];
   const mood = getMood(careRows);
+  const petLine =
+    pet && data
+      ? getPetLine(careRows, {
+          memories: data.memories,
+          usersById: data.usersById,
+          challengeRemaining: data.challenge
+            ? data.challenge.goal - data.challenge.progress
+            : undefined,
+          pointsToReward: data.nextReward
+            ? data.nextReward.pointRequirement - pet.totalPoints
+            : undefined,
+        })
+      : "";
 
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
@@ -68,6 +84,8 @@ export default function HomeScreen() {
         pet={pet}
         pets={pets}
         onSelectPet={selectPet}
+        switchPet
+        showProfile
         leading={
           pet && (
             <Animated.View style={miniFaceStyle}>
@@ -103,7 +121,17 @@ export default function HomeScreen() {
           onScroll={onScroll}
           scrollEventThrottle={16}
         >
-          {user && <Text style={styles.greeting}>Hi {user.name}!</Text>}
+          {user && pet && (
+            <View style={styles.intro}>
+              <Text style={styles.greeting}>
+                Hi {user.name}! Let&apos;s care for {pet.name} together.
+              </Text>
+              <Text style={styles.introText}>
+                Log time with {pet.name} to earn points and unlock rewards as a
+                family.
+              </Text>
+            </View>
+          )}
 
           {pet && data && (
             <>
@@ -115,29 +143,27 @@ export default function HomeScreen() {
               >
                 <PetCard
                   pet={pet}
-                  level={data.level}
                   mood={mood}
-                  line={getPetLine(careRows)}
+                  line={petLine}
                   scrollY={scrollY}
                   atBottom={atBottom}
                 />
               </View>
+              <LevelRewardCard
+                pet={pet}
+                level={data.level}
+                levelStart={data.levelStart}
+                nextReward={data.nextReward}
+              />
               {data.challenge && (
-                <WeeklyChallengeCard
-                  challenge={data.challenge}
-                  usersById={data.usersById}
-                />
+                <WeeklyChallengeCard challenge={data.challenge} />
               )}
-              <TodayCard
+              <UpcomingCareCard
                 schedules={data.schedules}
                 memories={data.memories}
                 usersById={data.usersById}
               />
-              <RecentCard
-                petName={pet.name}
-                memories={data.memories}
-                usersById={data.usersById}
-              />
+              <TodayMomentsCard pet={pet} memories={data.memories} />
             </>
           )}
         </Animated.ScrollView>
@@ -151,11 +177,9 @@ const styles = StyleSheet.create({
   banner: { paddingHorizontal: 20 },
   scroll: { flex: 1, backgroundColor: colors.background },
   content: { padding: 20, paddingTop: 8, gap: 26, paddingBottom: 40 },
-  greeting: {
-    fontSize: 18,
-    fontFamily: fonts.subheading,
-    color: colors.textMuted,
-  },
+  intro: { gap: 4 },
+  greeting: { fontSize: 20, fontFamily: fonts.heading, color: colors.text },
+  introText: { fontSize: 15, lineHeight: 21, color: colors.textMuted },
   center: {
     flex: 1,
     alignItems: "center",

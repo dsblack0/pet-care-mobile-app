@@ -129,8 +129,8 @@ export default function FamilyScreen() {
         pet={pet}
         pets={pets}
         onSelectPet={selectPet}
-        eyebrow="Family"
         compact
+        switchPet
       />
       {pet && week && (
         <ScrollView contentContainerStyle={styles.content}>

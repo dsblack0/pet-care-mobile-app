@@ -158,6 +158,8 @@ export type RewardsPage = {
   pet: Pet;
   level: Level | null;
   nextLevel: Level | null;
+  /** Total points at which the current level began (the previous level's goal). */
+  levelStart: number;
   unlocked: Reward[];
   /** Locked rewards, each with the level at which the pet's points will reach it. */
   upcoming: { reward: Reward; level: number }[];
@@ -189,6 +191,9 @@ export async function fetchRewards(petId: string): Promise<RewardsPage | null> {
     pet,
     level,
     nextLevel,
+    levelStart: Number(
+      levels.find((l) => l.levelNum === pet.level - 1)?.nextLevelPoints ?? 0,
+    ),
     unlocked: sorted.filter((r) => pet.totalPoints >= r.pointRequirement),
     upcoming: sorted
       .filter((r) => pet.totalPoints < r.pointRequirement)

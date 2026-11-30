@@ -1,19 +1,18 @@
 import { StyleSheet, Text, View } from "react-native";
 import type { SharedValue } from "react-native-reanimated";
 
-import { ProgressBar } from "@/components/home/ProgressBar";
 import { getFaceSpec } from "@/components/pet/faceSpecs";
 import { PetFace } from "@/components/pet/PetFace";
-import { colors, fonts } from "@/constants/theme";
+import { colors } from "@/constants/theme";
 import type { PetMood } from "@/lib/care";
-import type { Level, Pet } from "@/types/firestore";
+import type { Pet } from "@/types/firestore";
 
-const FACE_SIZE = 170;
-export const HALO_SIZE = 210;
+// About 20% smaller than before, so the cards below show sooner.
+const FACE_SIZE = 136;
+export const HALO_SIZE = 168;
 
 type Props = {
   pet: Pet;
-  level: Level | null;
   mood: PetMood;
   /** What the pet "says" under its face. */
   line: string;
@@ -21,9 +20,8 @@ type Props = {
   atBottom: SharedValue<number>;
 };
 
-// The pet hero: face on a soft halo, a speech bubble, then name and level.
-export function PetCard({ pet, level, mood, line, scrollY, atBottom }: Props) {
-  const nextLevelPoints = level ? Number(level.nextLevelPoints) : 0;
+// The pet hero: face on a soft halo with a speech bubble. Level lives in LevelRewardCard.
+export function PetCard({ pet, mood, line, scrollY, atBottom }: Props) {
   const { halo } = getFaceSpec(pet.species);
 
   return (
@@ -42,21 +40,6 @@ export function PetCard({ pet, level, mood, line, scrollY, atBottom }: Props) {
         <View style={styles.bubbleTail} />
         <Text style={styles.bubbleText}>{line}</Text>
       </View>
-
-      <Text style={styles.name}>{pet.name}</Text>
-      <Text style={styles.level}>
-        Level {pet.level}
-        {level ? ` · ${level.title}` : ""}
-      </Text>
-      {nextLevelPoints > 0 && (
-        <View style={styles.progress}>
-          <ProgressBar value={pet.totalPoints / nextLevelPoints} />
-          <Text style={styles.points}>
-            {pet.totalPoints.toLocaleString()} /{" "}
-            {nextLevelPoints.toLocaleString()} Points
-          </Text>
-        </View>
-      )}
     </View>
   );
 }
@@ -72,7 +55,6 @@ const styles = StyleSheet.create({
   },
   bubble: {
     marginTop: 14,
-    marginBottom: 14,
     maxWidth: 300,
     paddingHorizontal: 16,
     paddingVertical: 10,
@@ -99,13 +81,4 @@ const styles = StyleSheet.create({
     color: colors.text,
     textAlign: "center",
   },
-  name: { fontSize: 34, fontFamily: fonts.heading, color: colors.text },
-  level: { fontSize: 16, color: colors.textMuted },
-  progress: {
-    alignSelf: "stretch",
-    gap: 6,
-    marginTop: 12,
-    paddingHorizontal: 24,
-  },
-  points: { fontSize: 13, color: colors.textMuted, textAlign: "center" },
 });
