@@ -640,7 +640,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   tagPurple: { backgroundColor: colors.primarySoft, color: colors.primary },
-  tagGreen: { backgroundColor: colors.mint, color: "#3F8A57" },
+  tagGreen: { backgroundColor: colors.mint, color: colors.mintText },
 
   infoRow: {
     flexDirection: "row",
