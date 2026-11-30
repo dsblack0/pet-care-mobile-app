@@ -3,9 +3,11 @@ import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   View,
 } from "react-native";
@@ -28,7 +30,9 @@ import { selectedPetStore } from "@/lib/store";
 import {
   getChallengeSettings,
   setChallengeSettings,
+  type FamilyPlan,
 } from "@/lib/challengePlans";
+import { regenerateFamilyChallenges } from "@/lib/weeklyChallenges";
 import type { User } from "@/types/firestore";
 
 const toggle = (list: string[], item: string) =>
@@ -44,8 +48,10 @@ export default function ChallengePreferencesScreen() {
   const [participantsByActivity, setParticipantsByActivity] = useState<
     Record<string, string[]>
   >({});
+  const [plan, setPlan] = useState<FamilyPlan | null>(null);
+  const [regenerate, setRegenerate] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
+  const [saving, setSaving] = useState<"saving" | "generating" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -60,6 +66,7 @@ export default function ChallengePreferencesScreen() {
         if (cancelled) return;
         setFamily(page.family);
         setWeeklyCount(settings.weeklyCount);
+        setPlan(settings.plan);
         setActivityTypes(page.saved?.activityTypes ?? []);
         // Until preferences are saved, everyone in the family takes part.
         setParticipantsByActivity(
@@ -91,11 +98,14 @@ export default function ChallengePreferencesScreen() {
     activityTypes.length > 0 &&
     activityTypes.every((a) => (participantsByActivity[a] ?? []).length > 0) &&
     !saving;
+  // Regenerating needs Plus and Apple's on-device model, like the menu option.
+  const canRegenerate = plan === "plus" && Platform.OS === "ios";
 
   const save = async () => {
     if (!petId || !canSave) return;
-    setSaving(true);
+    setSaving("saving");
     setError(null);
+    let saved = false;
     try {
       const chosen = Object.fromEntries(
         activityTypes.map((a) => [a, participantsByActivity[a] ?? []]),
@@ -107,10 +117,20 @@ export default function ChallengePreferencesScreen() {
         chosen,
       );
       await setChallengeSettings(petId, { weeklyCount });
+      saved = true;
+      if (canRegenerate && regenerate) {
+        setSaving("generating");
+        const result = await regenerateFamilyChallenges(petId);
+        if (result === "busy")
+          throw new Error(
+            "Someone in your family is already generating challenges. Try again in a few minutes.",
+          );
+      }
       router.back();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-      setSaving(false);
+      const message = e instanceof Error ? e.message : String(e);
+      setError(saved ? `Preferences saved, but challenges weren't regenerated. ${message}` : message);
+      setSaving(null);
     }
   };
 
@@ -210,6 +230,26 @@ export default function ChallengePreferencesScreen() {
           ))}
 
           <View style={styles.footer}>
+            {canRegenerate && (
+              <View style={styles.regenCard}>
+                <View style={styles.regenTop}>
+                  <Text style={styles.regenLabel}>
+                    Regenerate this week&apos;s challenges
+                  </Text>
+                  <Switch
+                    value={regenerate}
+                    onValueChange={setRegenerate}
+                    trackColor={{ false: colors.track, true: colors.primary }}
+                    ios_backgroundColor={colors.track}
+                    accessibilityLabel="Regenerate this week's challenges"
+                  />
+                </View>
+                <Text style={styles.regenNote}>
+                  Replaces suggested challenges nobody has started yet. Started
+                  and manually added challenges will stay.
+                </Text>
+              </View>
+            )}
             {error && <Text style={styles.error}>{error}</Text>}
             <Pressable
               style={[styles.button, !canSave && styles.buttonDisabled]}
@@ -219,11 +259,19 @@ export default function ChallengePreferencesScreen() {
             >
               <Ionicons name="checkmark" size={22} color="#FFFFFF" />
               <Text style={styles.buttonText}>
-                {saving ? "Saving…" : "Save preferences"}
+                {saving === "generating"
+                  ? "Generating challenges…"
+                  : saving
+                    ? "Saving…"
+                    : canRegenerate && regenerate
+                      ? "Save & regenerate"
+                      : "Save preferences"}
               </Text>
             </Pressable>
             <Text style={styles.hint}>
-              Used for {pet?.name ?? "your pet"}’s next challenges.
+              {canRegenerate && regenerate
+                ? "Applies to this week's suggested challenges."
+                : "Applies to future suggested challenges."}
             </Text>
           </View>
         </ScrollView>
@@ -243,6 +291,17 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   footer: { gap: 12 },
+  regenCard: {
+    gap: 8,
+    padding: 16,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  regenTop: { flexDirection: "row", alignItems: "center", gap: 12 },
+  regenLabel: { flex: 1, fontSize: 16, fontFamily: fonts.heading, color: colors.text },
+  regenNote: { fontSize: 14, lineHeight: 20, color: colors.textMuted },
   countRow: {
     flexDirection: "row",
     alignItems: "center",

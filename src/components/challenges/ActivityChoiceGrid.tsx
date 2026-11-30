@@ -35,13 +35,19 @@ export function ActivityChoiceGrid({ options, selected, onToggle }: Props) {
             accessibilityState={{ checked: on }}
           >
             <View style={styles.tileTop}>
-              <ActivityIcon activityType={type} />
+              <View style={!on && styles.faded}>
+                <ActivityIcon activityType={type} />
+              </View>
               <View style={[styles.check, on && styles.checkOn]}>
                 {on && <Ionicons name="checkmark" size={14} color="#FFFFFF" />}
               </View>
             </View>
-            <Text style={styles.label}>{copy.label}</Text>
-            {!!copy.body && <Text style={styles.body}>{copy.body}</Text>}
+            <Text style={[styles.label, on && styles.labelOn]}>
+              {copy.label}
+            </Text>
+            {!!copy.body && (
+              <Text style={[styles.body, !on && styles.faded]}>{copy.body}</Text>
+            )}
           </Pressable>
         );
       })}
@@ -65,7 +71,14 @@ const styles = StyleSheet.create({
     padding: 14,
     gap: 4,
   },
-  tileOn: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
+  // Picked tiles get a thicker border; padding shrinks to keep the size the same.
+  tileOn: {
+    borderWidth: 2.5,
+    padding: 13,
+    borderColor: colors.primary,
+    backgroundColor: colors.primarySoft,
+  },
+  faded: { opacity: 0.5 },
   tileTop: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -83,5 +96,6 @@ const styles = StyleSheet.create({
   },
   checkOn: { backgroundColor: colors.primary, borderColor: colors.primary },
   label: { fontSize: 16, fontFamily: fonts.subheading, color: colors.text },
+  labelOn: { color: colors.primary },
   body: { fontSize: 13, lineHeight: 18, color: colors.textMuted },
 });

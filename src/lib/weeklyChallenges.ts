@@ -120,7 +120,19 @@ export async function regenerateFamilyChallenges(
         ).filter((id) => members.includes(id)),
       }),
     );
-    const aiCount = Math.max(0, settings.weeklyCount - DEFAULTS_PER_WEEK);
+    // This week's suggested challenges. Ones someone has started are kept;
+    // only untouched ones are replaced, and the new set fills the remaining slots.
+    const thisWeek = existing.filter(
+      (c) =>
+        c.completionStatus === "in_progress" &&
+        c.generatedBy !== "manual" &&
+        c.startDate.toDate() <= weekEnd(week),
+    );
+    const started = thisWeek.filter((c) => c.progress > 0);
+    const replaceable = thisWeek.filter((c) => c.progress <= 0);
+    const slots = Math.max(0, settings.weeklyCount - started.length);
+    const aiCount = Math.max(0, slots - DEFAULTS_PER_WEEK);
+    const defaultCount = slots - aiCount;
     const history = existing
       .filter((c) => c.completionStatus !== "in_progress")
       .sort((a, b) => a.startDate.toMillis() - b.startDate.toMillis())
@@ -164,32 +176,26 @@ export async function regenerateFamilyChallenges(
       throw new Error(
         `Generated ${aiChallenges.length} of ${aiCount} AI challenges; nothing was saved.`,
       );
-    // Fill the rest with default challenges for activities the AI didn't use.
+    // Fill the rest with default challenges for activities the AI and kept challenges didn't use.
     const aiActivities = new Set(
-      aiChallenges.flatMap((c) => c.activityTypes),
+      [...aiChallenges, ...started].flatMap((c) => c.activityTypes),
     );
     const defaults = availableDefaults(pet, pref, members).filter(
       (t) => !aiActivities.has(t.activity),
     );
-    if (!defaults.length)
+    if (defaultCount > 0 && !defaults.length)
       throw new Error(
         "Turn on more challenge activities in Preferences so default challenges don't repeat AI ones.",
       );
     const chosenDefaults = Array.from(
-      { length: settings.weeklyCount - aiCount },
+      { length: defaultCount },
       (_, i) => defaults[i % defaults.length],
     );
     // Persist as the app's existing Firestore schema, with DocumentReferences and Timestamps.
     const batch = writeBatch(db);
     const start = Timestamp.fromDate(weekStart(week));
     const end = Timestamp.fromDate(weekEnd(week));
-    const oldCurrent = existing.filter(
-      (c) =>
-        c.completionStatus === "in_progress" &&
-        c.generatedBy !== "manual" &&
-        c.startDate.toDate() <= weekEnd(week),
-    );
-    for (const c of oldCurrent)
+    for (const c of replaceable)
       batch.update(doc(db, "challenges", c.challengeId), {
         completionStatus: "cancelled",
       });
