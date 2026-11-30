@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { DropdownMenu } from "@/components/DropdownMenu";
 import { HomeHeader } from "@/components/home/HomeHeader";
 import { auth } from "@/lib/auth";
 import { SectionHeader } from "@/components/log/SectionHeader";
@@ -79,34 +80,29 @@ export default function MemoriesScreen() {
       />
       {pet && page && (
         <ScrollView contentContainerStyle={styles.content}>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.chips}
-          >
-            <Chip
-              label="All"
-              active={!filter}
-              onPress={() => setFilter(null)}
-            />
-            {types.map((t) => (
-              <Chip
-                key={t.type}
-                label={t.label}
-                active={filter === t.type}
-                onPress={() => setFilter(t.type)}
-              />
-            ))}
-          </ScrollView>
-
-          <Pressable
-            style={styles.button}
-            onPress={() => router.navigate("/log")}
-            accessibilityRole="button"
-          >
-            <Ionicons name="add" size={22} color="#FFFFFF" />
-            <Text style={styles.buttonText}>Log a Memory</Text>
-          </Pressable>
+          <View style={styles.actions}>
+            <Pressable
+              style={[styles.action, styles.actionPrimary]}
+              onPress={() => router.navigate("/log")}
+              accessibilityRole="button"
+            >
+              <Ionicons name="add" size={20} color="#FFFFFF" />
+              <Text style={styles.actionPrimaryText}>Log memory</Text>
+            </Pressable>
+            <Pressable
+              style={[
+                styles.action,
+                styles.actionOutline,
+                page.thisMonth.length === 0 && styles.buttonDisabled,
+              ]}
+              onPress={() => router.push("/memories/recap")}
+              disabled={page.thisMonth.length === 0}
+              accessibilityRole="button"
+            >
+              <Ionicons name="grid-outline" size={18} color={colors.primary} />
+              <Text style={styles.actionOutlineText}>Create collage</Text>
+            </Pressable>
+          </View>
 
           {page.yearAgo && (
             <View>
@@ -148,34 +144,47 @@ export default function MemoriesScreen() {
             </View>
           )}
 
-          <Pressable
-            style={[styles.button, page.thisMonth.length === 0 && styles.buttonDisabled]}
-            onPress={() => router.push("/memories/recap")}
-            disabled={page.thisMonth.length === 0}
-            accessibilityRole="button"
-          >
-            <Ionicons name="grid-outline" size={20} color="#FFFFFF" />
-            <Text style={styles.buttonText}>Generate Memory Collage / Story</Text>
-          </Pressable>
-
-          <View>
-            <SectionHeader title="Shared family gallery" hint="Newest first" />
-            <View style={styles.galleryTabs}>
-              {([
-                { value: "all", label: "All" },
-                { value: "mine", label: "My posts" },
-                { value: "tagged", label: "Tagged" },
-              ] as const).map((tab) => (
-                <Pressable
-                  key={tab.value}
-                  onPress={() => setOwnershipFilter(tab.value)}
-                  style={[styles.galleryTab, ownershipFilter === tab.value && styles.galleryTabActive]}
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected: ownershipFilter === tab.value }}
-                >
-                  <Text style={[styles.galleryTabText, ownershipFilter === tab.value && styles.galleryTabTextActive]}>{tab.label}</Text>
-                </Pressable>
-              ))}
+          <View style={styles.gallery}>
+            <View style={styles.galleryHeader}>
+              <Text style={styles.sectionTitle}>Family memories</Text>
+              <Text style={styles.sortText}>Newest first</Text>
+            </View>
+            <View style={styles.filterRow}>
+              <View style={styles.segment}>
+                {([
+                  { value: "all", label: "Everyone" },
+                  { value: "mine", label: "Mine" },
+                  { value: "tagged", label: "Tagged" },
+                ] as const).map((tab) => (
+                  <Pressable
+                    key={tab.value}
+                    onPress={() => setOwnershipFilter(tab.value)}
+                    style={[styles.half, ownershipFilter === tab.value && styles.halfOn]}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: ownershipFilter === tab.value }}
+                  >
+                    <Text style={[styles.halfText, ownershipFilter === tab.value && styles.halfTextOn]}>{tab.label}</Text>
+                  </Pressable>
+                ))}
+              </View>
+              <DropdownMenu
+                style={styles.iconButton}
+                accessibilityLabel={`Filter by activity: ${filter ? NOUN_LABEL[filter] ?? filter : "All"}`}
+                items={[
+                  { label: "All activities", selected: !filter, onPress: () => setFilter(null) },
+                  ...types.map((t) => ({
+                    label: t.label,
+                    selected: filter === t.type,
+                    onPress: () => setFilter(t.type),
+                  })),
+                ]}
+              >
+                <Ionicons
+                  name="options-outline"
+                  size={24}
+                  color={filter ? colors.primary : colors.text}
+                />
+              </DropdownMenu>
             </View>
             {gallery.length === 0 && (
               <Text style={styles.meta}>No memories yet.</Text>
@@ -220,57 +229,28 @@ export default function MemoriesScreen() {
   );
 }
 
-function Chip({
-  label,
-  active,
-  onPress,
-}: {
-  label: string;
-  active: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      onPress={onPress}
-      style={[styles.chip, active && styles.chipActive]}
-      accessibilityRole="button"
-      accessibilityState={{ selected: active }}
-    >
-      <Text style={[styles.chipText, active && styles.chipTextActive]}>
-        {label}
-      </Text>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   content: { padding: 20, paddingTop: 8, gap: 24, paddingBottom: 40 },
-  chips: { gap: 8 },
-  chip: {
-    height: 36,
-    paddingHorizontal: 16,
-    borderRadius: 18,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
-  chipText: { fontSize: 14, fontFamily: fonts.subheading, color: colors.text },
-  chipTextActive: { color: "#FFFFFF" },
-  button: {
+  actions: { flexDirection: "row", gap: 10 },
+  action: {
+    flex: 1,
     height: 52,
     borderRadius: 16,
-    backgroundColor: colors.primary,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 8,
+    gap: 6,
   },
+  actionPrimary: { backgroundColor: colors.primary },
+  actionPrimaryText: { fontSize: 16, fontFamily: fonts.heading, color: "#FFFFFF" },
+  actionOutline: {
+    backgroundColor: colors.surface,
+    borderWidth: 1.5,
+    borderColor: colors.primarySoft,
+  },
+  actionOutlineText: { fontSize: 16, fontFamily: fonts.heading, color: colors.primary },
   buttonDisabled: { opacity: 0.45 },
-  buttonText: { fontSize: 16, fontFamily: fonts.heading, color: "#FFFFFF" },
   card: {
     borderRadius: 20,
     borderWidth: 1.5,
@@ -302,11 +282,37 @@ const styles = StyleSheet.create({
   gridMetaWrap: { flex: 1, minWidth: 0, flexShrink: 1 },
   gridMeta: { fontSize: 12, color: colors.textMuted, flexShrink: 1, flexWrap: "wrap" },
   gridDate: { fontSize: 11, color: colors.textMuted },
-  galleryTabs: { flexDirection: "row", gap: 8, marginTop: 10, marginBottom: 14 },
-  galleryTab: { flex: 1, minWidth: 0, paddingVertical: 9, paddingHorizontal: 4, borderRadius: 14, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, alignItems: "center" },
-  galleryTabActive: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
-  galleryTabText: { fontSize: 12, fontFamily: fonts.subheading, color: colors.textMuted, textAlign: "center" },
-  galleryTabTextActive: { color: colors.primary },
+  gallery: { gap: 14 },
+  galleryHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  sectionTitle: { fontSize: 20, fontFamily: fonts.heading, color: colors.text },
+  sortText: { fontSize: 14, fontFamily: fonts.subheading, color: colors.textMuted },
+  filterRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  segment: {
+    flexDirection: "row",
+    padding: 3,
+    borderRadius: 20,
+    backgroundColor: colors.track,
+  },
+  half: { height: 34, paddingHorizontal: 14, borderRadius: 17, justifyContent: "center" },
+  halfOn: { backgroundColor: colors.surface },
+  halfText: { fontSize: 14, fontFamily: fonts.subheading, color: colors.textMuted },
+  halfTextOn: { color: colors.text },
+  iconButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   participants: { flexDirection: "row", alignItems: "center", paddingRight: 2, flexShrink: 0 },
   participantAvatar: { width: 25, height: 25, borderRadius: 13, borderWidth: 2, borderColor: colors.background, backgroundColor: colors.primarySoft, alignItems: "center", justifyContent: "center", overflow: "hidden" },
   participantOverlap: { marginLeft: -9 },
