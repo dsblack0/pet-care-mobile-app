@@ -1,446 +1,81 @@
+import { canCreateCollage } from "@/lib/collageReward";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { router, useFocusEffect } from "expo-router";
 import * as Sharing from "expo-sharing";
-import { useEffect, useRef, useState, type ComponentRef } from "react";
-import {
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import * as MediaLibrary from "expo-media-library/legacy";
+import { useCallback, useRef, useState } from "react";
+import { BackHandler, Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { captureRef } from "react-native-view-shot";
-
-import { HomeHeader } from "@/components/home/HomeHeader";
-import { ACTIVITY_TAG, MemoryPhoto } from "@/components/memories/MemoryPhoto";
-import { currentUserId } from "@/lib/auth";
+import { CollageHeader } from "@/components/memories/CollageHeader";
 import { colors, fonts } from "@/constants/theme";
 import { usePets } from "@/hooks/usePets";
-import { initial } from "@/lib/format";
-import {
-  buildRecapDraft,
-  saveRecap,
-  type RecapDraft,
-} from "@/lib/memoriesData";
-import { selectedPetStore } from "@/lib/store";
-import { memoryActivityName } from "@/lib/memoryActivityName";
-import type { Pet } from "@/types/firestore";
+import { getMemoriesForPet } from "@/lib/db";
+import { getImageUrl } from "@/lib/storage";
+import { toDate } from "@/lib/homeData";
+import { dataVersionStore, selectedPetStore } from "@/lib/store";
+import type { Memory } from "@/types/firestore";
 
-export default function RecapScreen() {
-  const { pets, pet } = usePets();
-  const petId = pet?.petId;
-
-  const [draft, setDraft] = useState<RecapDraft | null>(null);
-  const [title, setTitle] = useState("");
-  const [caption, setCaption] = useState("");
-  const [previewOpen, setPreviewOpen] = useState(false);
-  const [busy, setBusy] = useState<"save" | "share" | null>(null);
-  const [savedFor, setSavedFor] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const cardRef = useRef<ComponentRef<typeof View>>(null);
-
-  // Fresh draft whenever the pet changes. Nothing is saved until Save.
-  useEffect(() => {
-    if (!pet) return;
-    (async () => {
-      const d = await buildRecapDraft(pet.petId);
-      setDraft(d);
-      setTitle(`This month with ${pet.name}`);
-      setCaption(d.memories.find((m) => m.description)?.description ?? "");
-      setError(null);
-    })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [petId]);
-
-  /** Render the story card to an image file, or null where capture isn't supported. */
-  const renderCard = async (): Promise<string | null> => {
-    try {
-      return await captureRef(cardRef, {
-        format: "png",
-        quality: 1,
-        result: "tmpfile",
-      });
-    } catch {
-      return null;
-    }
-  };
-
-  const save = async () => {
-    if (!pet || !draft || busy) return;
-    setBusy("save");
-    setError(null);
-    try {
-      await saveRecap({
-        petId: pet.petId,
-        createdBy: currentUserId(),
-        title: title.trim(),
-        caption: caption.trim(),
-        draft,
-        localImageUri: await renderCard(),
-      });
-      setSavedFor(pet.petId);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const share = async () => {
-    if (busy) return;
-    setBusy("share");
-    setError(null);
-    try {
-      const uri = await renderCard();
-      if (!uri || !(await Sharing.isAvailableAsync())) {
-        setError("Sharing isn't available on this device.");
-        return;
-      }
-      await Sharing.shareAsync(uri, { mimeType: "image/png" });
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const saved = savedFor === petId;
-
-  return (
-    <SafeAreaView style={styles.safe} edges={["top"]}>
-      <HomeHeader
-        pet={pet}
-        pets={pets}
-        onSelectPet={(id) => selectedPetStore.set(id)}
-        eyebrow="Memory Recap"
-        compact
-        showBack
-      />
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-      >
-        {pet && draft && (
-          <ScrollView
-            contentContainerStyle={styles.content}
-            keyboardShouldPersistTaps="handled"
-          >
-            <View ref={cardRef} collapsable={false} style={styles.cardWrap}>
-              <StoryCard
-                pet={pet}
-                draft={draft}
-                title={title}
-                caption={caption}
-                onTitleChange={setTitle}
-                onCaptionChange={setCaption}
-              />
-            </View>
-
-            <Text style={styles.note}>
-              Story preview · tap the title or caption to edit before saving
-            </Text>
-            {error && <Text style={styles.error}>{error}</Text>}
-            {saved && (
-              <Text style={styles.success}>
-                Saved to {pet.name}&apos;s recaps.
-              </Text>
-            )}
-
-            <View style={styles.actions}>
-              <Pressable
-                style={[
-                  styles.action,
-                  styles.primary,
-                  (saved || !!busy) && styles.disabled,
-                ]}
-                onPress={save}
-                disabled={saved || !!busy}
-                accessibilityRole="button"
-              >
-                <Ionicons
-                  name={saved ? "checkmark" : "download-outline"}
-                  size={20}
-                  color="#FFFFFF"
-                />
-                <Text style={[styles.actionText, styles.primaryText]}>
-                  {busy === "save" ? "Saving…" : saved ? "Saved" : "Save"}
-                </Text>
-              </Pressable>
-              <Pressable
-                style={[styles.action, !!busy && styles.disabled]}
-                onPress={share}
-                disabled={!!busy}
-                accessibilityRole="button"
-              >
-                <Ionicons name="share-outline" size={20} color={colors.text} />
-                <Text style={styles.actionText}>Share</Text>
-              </Pressable>
-              <Pressable
-                style={styles.action}
-                onPress={() => setPreviewOpen(true)}
-                accessibilityRole="button"
-              >
-                <Ionicons name="grid-outline" size={20} color={colors.text} />
-                <Text style={styles.actionText}>Preview</Text>
-              </Pressable>
-            </View>
-          </ScrollView>
-        )}
-      </KeyboardAvoidingView>
-
-      {pet && draft && (
-        <Modal
-          visible={previewOpen}
-          animationType="fade"
-          transparent
-          onRequestClose={() => setPreviewOpen(false)}
-        >
-          <View style={styles.previewBackdrop}>
-            <Pressable
-              style={styles.previewClose}
-              onPress={() => setPreviewOpen(false)}
-              accessibilityRole="button"
-              accessibilityLabel="Close preview"
-            >
-              <Ionicons name="close" size={22} color="#FFFFFF" />
-            </Pressable>
-            <StoryCard
-              pet={pet}
-              draft={draft}
-              title={title}
-              caption={caption}
-            />
-          </View>
-        </Modal>
-      )}
-    </SafeAreaView>
-  );
+const journalPalettes = [
+  {paper:"#F1E8FA", ink:"#60448B", tape:"#F7D58E", accent:"#D88CA8", line:"#E4D6F2", caption:"little moments, big love"},
+  {paper:"#FFF0E5", ink:"#875846", tape:"#D9E8B9", accent:"#D99085", line:"#F4DDCE", caption:"a little sunshine"},
+  {paper:"#E5F1E8", ink:"#426A59", tape:"#F8D9A5", accent:"#8BACA0", line:"#D3E6D8", caption:"adventures with you"},
+];
+const journalDesigns = [
+  {stamp:"paw", label:"LOVE MAIL", corner:"sparkles", tag:"heart", foot:"paw", end:"heart", tape:"#F4BCD0", tilt:1, featured:0, split:0.44, caption:"little moments, big love"},
+  {stamp:"heart", label:"PET POST", corner:"flower", tag:"paw", foot:"flower", end:"sparkles", tape:"#D9E8B9", tilt:-1, featured:1, split:0.40, caption:"my favorite little things"},
+  {stamp:"camera", label:"SNAPSHOTS", corner:"star", tag:"heart", foot:"star", end:"paw", tape:"#C9DDF5", tilt:1, featured:2, split:0.47, caption:"days worth remembering"},
+  {stamp:"sunny", label:"HAPPY DAYS", corner:"heart", tag:"star", foot:"heart", end:"flower", tape:"#F7C8A9", tilt:-1, featured:0, split:0.46, caption:"a pocket full of joy"},
+] as const;
+type Theme = { title: string; photos: Memory[] };
+function themes(memories: Memory[]): Theme[] {
+  const now = new Date(), y = now.getFullYear(), m = now.getMonth();
+  const month = (offset: number) => (d: Date) => d >= new Date(y,m+offset,1) && d < new Date(y,m+offset+1,1);
+  const unique = [...new Map(memories.filter(x => !!x.photoPath).map(x => [x.photoPath,x])).values()];
+  const group = (title: string, test: (d: Date, x: Memory) => boolean) => ({title, photos: unique.filter(x => test(toDate(x.occurredAt),x))});
+  return [group("Last month",month(-1)),group("This month",month(0)),group("On this day",d => d.getFullYear()<y && d.getMonth()===m && d.getDate()===now.getDate()),group("A year ago",d => Math.abs(d.getTime()-new Date(y-1,m,now.getDate()).getTime())<=14*86400000),group("Walking adventures",(_,x)=>x.activityType==="Walk"),group("Family moments",(_,x)=>x.participants.some(p=>p.id!==x.createdBy.id)),group("Year in review",d=>d.getFullYear()===y),group("Growing together",()=>true)].filter(t=>t.photos.length>=2);
 }
-
-type StoryCardProps = {
-  pet: Pet;
-  draft: RecapDraft;
-  title: string;
-  caption: string;
-  /** Omit to show read-only text. */
-  onTitleChange?: (t: string) => void;
-  onCaptionChange?: (t: string) => void;
-};
-
-function StoryCard({
-  pet,
-  draft,
-  title,
-  caption,
-  onTitleChange,
-  onCaptionChange,
-}: StoryCardProps) {
-  const { memories, people } = draft;
-  const [hero, ...rest] = memories;
-  const small = rest.slice(0, 2);
-  const secondLine = memories.find(
-    (m) => m.description && m.description !== caption,
-  )?.description;
-  const walks = memories.filter((m) => m.activityType === "Walk").length;
-  const month = draft.start
-    .toLocaleDateString("en-US", { month: "long", year: "numeric" })
-    .toUpperCase();
-
-  const stats = [
-    `${people.length} family member${people.length === 1 ? "" : "s"}`,
-    `${walks} walk${walks === 1 ? "" : "s"}`,
-    `${memories.length} moment${memories.length === 1 ? "" : "s"}`,
-  ].join(" · ");
-
-  return (
-    <View style={styles.card}>
-      <View style={styles.segments}>
-        <View style={[styles.segment, styles.segmentActive]} />
-        <View style={styles.segment} />
-        <View style={styles.segment} />
-      </View>
-      <Text style={styles.month}>{month}</Text>
-      {onTitleChange ? (
-        <TextInput
-          value={title}
-          onChangeText={onTitleChange}
-          style={styles.title}
-          accessibilityLabel="Recap title"
-        />
-      ) : (
-        <Text style={styles.title}>{title}</Text>
-      )}
-      <Text style={styles.sub}>
-        {memories.length} memories · made by the whole family
-      </Text>
-
-      {hero && (
-        <MemoryPhoto
-          memory={hero}
-          pet={pet}
-          style={styles.hero}
-          tag={memoryActivityName(hero)}
-        />
-      )}
-      {small.length > 0 && (
-        <View style={styles.smallRow}>
-          {small.map((m) => (
-            <MemoryPhoto
-              key={m.memoryId}
-              memory={m}
-              pet={pet}
-              style={styles.small}
-              tag={memoryActivityName(m)}
-            />
-          ))}
-        </View>
-      )}
-
-      {onCaptionChange ? (
-        <TextInput
-          value={caption}
-          onChangeText={onCaptionChange}
-          placeholder={`Add a caption about ${pet.name}`}
-          placeholderTextColor={colors.textMuted}
-          style={styles.caption}
-          multiline
-          accessibilityLabel="Recap caption"
-        />
-      ) : (
-        !!caption && <Text style={styles.caption}>“{caption}”</Text>
-      )}
-      {secondLine && <Text style={styles.secondLine}>“{secondLine}”</Text>}
-
-      <View style={styles.people}>
-        {people.map((u, i) => (
-          <View
-            key={u.userId}
-            style={[styles.person, i > 0 && styles.personOverlap]}
-          >
-            <Text style={styles.personText}>{initial(u.name)}</Text>
-          </View>
-        ))}
-      </View>
-      <Text style={styles.stats}>{stats}</Text>
-    </View>
-  );
+function select(photos: Memory[], shuffle: boolean) {
+  const pool = [...photos];
+  if(shuffle) for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}
+  const chosen: Memory[]=[]; const days=new Set<string>(); const activities=new Set<string>();
+  while(pool.length && chosen.length<6){let best=0, score=-1;pool.forEach((x,i)=>{const n=(days.has(toDate(x.occurredAt).toDateString())?0:2)+(activities.has(x.activityType)?0:1);if(n>score){best=i;score=n;}});const x=pool.splice(best,1)[0];chosen.push(x);days.add(toDate(x.occurredAt).toDateString());activities.add(x.activityType);}
+  return chosen;
 }
-
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  flex: { flex: 1 },
-  content: { padding: 20, paddingTop: 8, gap: 14, paddingBottom: 40 },
-  cardWrap: { backgroundColor: colors.background },
-  card: {
-    borderRadius: 24,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    padding: 16,
-    alignItems: "center",
-    gap: 8,
-  },
-  segments: {
-    flexDirection: "row",
-    gap: 6,
-    alignSelf: "stretch",
-    marginBottom: 4,
-  },
-  segment: {
-    flex: 1,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: colors.track,
-  },
-  segmentActive: { backgroundColor: colors.primary },
-  month: {
-    fontSize: 12,
-    fontFamily: fonts.heading,
-    color: colors.textMuted,
-    letterSpacing: 1,
-  },
-  title: {
-    fontSize: 26,
-    fontFamily: fonts.heading,
-    color: colors.text,
-    textAlign: "center",
-    padding: 0,
-    alignSelf: "stretch",
-  },
-  sub: { fontSize: 13, color: colors.textMuted },
-  hero: { alignSelf: "stretch", height: 170, marginTop: 4 },
-  smallRow: { flexDirection: "row", gap: 8, alignSelf: "stretch" },
-  small: { flex: 1, height: 110 },
-  caption: {
-    fontSize: 16,
-    fontFamily: fonts.heading,
-    color: colors.text,
-    textAlign: "center",
-    alignSelf: "stretch",
-    padding: 0,
-    marginTop: 4,
-  },
-  secondLine: { fontSize: 13, color: colors.textMuted, textAlign: "center" },
-  people: { flexDirection: "row", marginTop: 6 },
-  person: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: colors.peach,
-    borderWidth: 2,
-    borderColor: colors.surface,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  personOverlap: { marginLeft: -8 },
-  personText: { fontSize: 13, fontFamily: fonts.heading, color: colors.text },
-  stats: { fontSize: 13, color: colors.textMuted, textAlign: "center" },
-  note: { fontSize: 13, color: colors.textMuted, textAlign: "center" },
-  error: { fontSize: 14, color: colors.openText, textAlign: "center" },
-  success: {
-    fontSize: 14,
-    fontFamily: fonts.subheading,
-    color: colors.doneText,
-    textAlign: "center",
-  },
-  actions: { flexDirection: "row", gap: 10 },
-  action: {
-    flex: 1,
-    height: 50,
-    borderRadius: 16,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-  },
-  actionText: {
-    fontSize: 15,
-    fontFamily: fonts.subheading,
-    color: colors.text,
-  },
-  primary: { backgroundColor: colors.primary, borderColor: colors.primary },
-  primaryText: { color: "#FFFFFF" },
-  disabled: { opacity: 0.5 },
-  previewBackdrop: {
-    flex: 1,
-    backgroundColor: "rgba(20,16,14,0.85)",
-    justifyContent: "center",
-    padding: 20,
-  },
-  previewClose: {
-    position: "absolute",
-    top: 56,
-    right: 20,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: "rgba(255,255,255,0.15)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-});
+export default function RecapScreen(){
+  const {pet,pets}=usePets(); const petId=pet?.petId; const version=dataVersionStore.useValue();
+  const [designIndex,setDesignIndex]=useState(0); const design=journalDesigns[designIndex];
+  const [gridWidth,setGridWidth]=useState(0); const [gridHeight,setGridHeight]=useState(0); const [access,setAccess]=useState<string|null>(null); const [groups,setGroups]=useState<Theme[]>([]); const [theme,setTheme]=useState<Theme|null>(null);
+  const [photos,setPhotos]=useState<{id:string;uri:string;date:string}[]>([]); const [loaded,setLoaded]=useState<string[]>([]); const [busy,setBusy]=useState(false); const [message,setMessage]=useState(""); const [loading,setLoading]=useState(true); const ref=useRef<View>(null); const generation=useRef(0);
+  useFocusEffect(useCallback(()=>{let active=true; generation.current++;setAccess(null);setTheme(null);setPhotos([]);setGroups([]);setMessage("");setLoading(true);setBusy(false); if(petId) (async()=>{try{if(!await canCreateCollage(petId)){if(active)setMessage("Unlock Collage Couture to create memory collages.");return;}const memories=await getMemoriesForPet(petId);if(active){setGroups(themes(memories));setAccess(petId);}}catch{if(active)setMessage("Could not load memories. Try again.");}finally{if(active)setLoading(false);}})();else setLoading(false);return()=>{active=false;generation.current++;};},[petId,version]));
+  const choose=async(t:Theme,shuffle=false)=>{const token=++generation.current;setDesignIndex(old=>(old+1+Math.floor(Math.random()*(journalDesigns.length-1)))%journalDesigns.length);setTheme(t);setPhotos([]);setLoaded([]);setMessage("");setBusy(true);try{const picked=await Promise.all(select(t.photos,shuffle).map(async x=>({id:x.memoryId,date:toDate(x.occurredAt).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"}),uri:await getImageUrl(x.photoPath!).catch(()=>null)})));if(token!==generation.current)return;const valid=picked.flatMap(x=>x.uri?[{id:x.id,uri:x.uri,date:x.date}]:[]);setPhotos(valid);if(valid.length<2)setMessage("Not enough available photos.");}catch{if(token===generation.current)setMessage("Could not load photos.");}finally{if(token===generation.current)setBusy(false);}};
+  const backToThemes=useCallback(()=>{generation.current++;setTheme(null);setPhotos([]);setLoaded([]);setBusy(false);setMessage("");},[]);
+  useFocusEffect(useCallback(()=>{if(!theme)return;const sub=BackHandler.addEventListener("hardwareBackPress",()=>{backToThemes();return true;});return()=>sub.remove();},[theme,backToThemes]));
+  const palette=journalPalettes[theme?.title==="Walking adventures"?2:theme?.title==="On this day"||theme?.title==="A year ago"?1:0];
+  const ready=gridWidth>40 && gridHeight>100 && photos.length>=2 && photos.every(x=>loaded.includes(x.id));
+  const exportImage=async(save:boolean)=>{if(!petId||access!==petId||!ready||busy)return;const token=generation.current;setBusy(true);setMessage("");try{if(!await canCreateCollage(petId)){setAccess(null);setMessage("Unlock Collage Couture to create memory collages.");return;}if(token!==generation.current)return;const uri=await captureRef(ref,{format:"png",result:"tmpfile",width:1080,height:1920});if(token!==generation.current)return;if(save){const permission=await MediaLibrary.requestPermissionsAsync(true);if(!permission.granted)throw new Error("Photo library permission is required.");await MediaLibrary.saveToLibraryAsync(uri);setMessage("Collage saved to your photo gallery!");}else{if(!await Sharing.isAvailableAsync())throw new Error("Sharing is unavailable.");await Sharing.shareAsync(uri,{mimeType:"image/png",UTI:"public.png"});}}catch(e){setMessage(e instanceof Error?e.message:"Could not export collage.");}finally{setBusy(false);}};
+  return <SafeAreaView style={s.safe} edges={["top"]}><CollageHeader pet={pet} pets={pets} onSelectPet={id=>selectedPetStore.set(id)} eyebrow={theme?.title ?? "Create collage"} compact showBack onBack={theme ? backToThemes : ()=>router.navigate("/memories")}/><ScrollView contentContainerStyle={s.content}>{loading?<Text>Loading memories…</Text>:access!==petId||!access?<Text>{message||"Select a pet to create collages."}</Text>:!theme?<><Text style={s.title}>Your memories, together</Text>{groups.length===0&&<Text>Not enough photos yet.</Text>}{groups.map(t=><Pressable key={t.title} style={s.tile} onPress={()=>choose(t)}><Ionicons name="images-outline" size={25} color={colors.primary}/><View style={{flex:1}}><Text style={s.heading}>{t.title}</Text><Text style={s.note}>{t.photos.length} photos available</Text></View><Ionicons name="chevron-forward" size={20} color={colors.primary}/></Pressable>)}</>:<>{busy&&photos.length===0&&<Text style={s.note}>Loading photos…</Text>}<View ref={ref} collapsable={false} style={[s.collage,{backgroundColor:palette.paper,borderColor:palette.line}]}>
+  <View pointerEvents="none" style={StyleSheet.absoluteFill}>{Array.from({length:24},(_,i)=><View key={i} style={{position:"absolute",top:18+i*32,left:0,right:0,height:1,backgroundColor:palette.line,opacity:0.65}}/>)}</View>
+  <View style={s.journalTop}><View style={[s.stamp,{borderColor:palette.accent}]}><Ionicons name={design.stamp} size={22} color={palette.ink}/><Text style={[s.stampText,{color:palette.ink}]}>{design.label}</Text></View><View style={{flex:1,alignItems:"center"}}><Text style={[s.kicker,{color:palette.ink}]}>THE PAWMILY JOURNAL</Text><Text style={[s.collageTitle,{color:palette.ink}]}>{theme.title}</Text></View><Ionicons name={design.corner} size={25} color={palette.accent}/></View>
+  <View style={[s.nameTag,{backgroundColor:palette.tape,transform:[{rotate:"-3deg"}]}]}><Ionicons name={design.tag} size={13} color={palette.ink}/><Text style={[s.petName,{color:palette.ink}]}>{pet?.name}</Text></View>
+  <View style={s.journalGrid} onLayout={e=>{setGridWidth(e.nativeEvent.layout.width);setGridHeight(e.nativeEvent.layout.height);}}>
+    {gridWidth>40&&gridHeight>100&&photos.map((x,i)=>{
+      const count=photos.length;
+      const rows=count===2?2:Math.ceil(count/2);
+      const featuredRow=design.featured%rows;
+      const wide=count===2 || (count%2===1 && i===featuredRow*2);
+      const pairIndex=count%2===1 && i>featuredRow*2?i-1:i;
+      const rowHeight=Math.floor((gridHeight-12)/rows);
+      const width=Math.floor(wide?gridWidth*0.82:gridWidth*(pairIndex%2===0?design.split:0.90-design.split));
+      const height=Math.max(24,Math.min(Math.floor((width-12)*(wide?0.75:1.15)),rowHeight-43));
+      return <View key={`${generation.current}:${x.id}`} style={{width:wide?gridWidth:width,alignItems:"center"}}><View style={[s.frame,{width,marginTop:i%2===0?0:4,marginBottom:0,transform:[{rotate:`${(i%2===0?-3:4)*design.tilt}deg`}]}]}>
+        <View pointerEvents="none" style={[s.tape,{backgroundColor:i%2===0?palette.tape:design.tape,transform:[{rotate:`${(i%2===0?-9:8)*design.tilt}deg`}]}]}><View style={s.tapeStripe}/><View style={s.tapeStripe}/><View style={s.tapeStripe}/></View>
+        <Image source={{uri:x.uri}} resizeMode="cover" style={[s.photo,{width:width-12,height}]} onLoad={()=>setLoaded(old=>old.includes(x.id)?old:[...old,x.id])} onError={()=>setMessage("A photo could not load. Try shuffling.")}/>
+        <View style={s.dateFoot}><Text numberOfLines={1} style={[s.dateText,{color:palette.ink}]}>{x.date}</Text><Ionicons name={i%2===0?design.tag:design.foot} size={13} color={palette.accent}/></View>
+      </View></View>;
+    })}
+  </View>
+  <View style={s.journalBottom}><Ionicons name={design.foot} size={20} color={palette.accent} style={{transform:[{rotate:"-25deg"}]}}/><View style={{flex:1,alignItems:"center"}}><Text style={[s.journalCaption,{color:palette.ink}]}>{designIndex===0?palette.caption:design.caption}</Text><Text style={[s.brand,{color:palette.ink}]}>Made with Pawmily</Text></View><Ionicons name={design.end} size={23} color={palette.accent}/></View>
+</View><View style={s.actions}><Pressable accessibilityRole="button" accessibilityLabel="Shuffle photos" disabled={busy} style={[s.button,busy&&s.disabled]} onPress={()=>choose(theme,true)}><Ionicons name="shuffle-outline" size={24} color="white"/><Text style={s.white}>Shuffle</Text></Pressable><Pressable accessibilityRole="button" accessibilityLabel="Save image" disabled={busy||!ready} style={[s.button,(!ready||busy)&&s.disabled]} onPress={()=>exportImage(true)}><Ionicons name="download-outline" size={24} color="white"/><Text style={s.white}>Save</Text></Pressable><Pressable accessibilityRole="button" accessibilityLabel="Share collage" disabled={busy||!ready} style={[s.button,(!ready||busy)&&s.disabled]} onPress={()=>exportImage(false)}><Ionicons name="share-social-outline" size={24} color="white"/><Text style={s.white}>Share</Text></Pressable></View>{!!message&&<View accessibilityLiveRegion="polite" style={s.feedback}>{message==="Collage saved to your photo gallery!"&&<Ionicons name="checkmark-circle" size={22} color={colors.primary}/>}<Text style={s.feedbackText}>{message}</Text></View>}</>}</ScrollView></SafeAreaView>;
+}
+const s=StyleSheet.create({journalTop:{flexDirection:"row",alignItems:"center",width:"100%",gap:6},stamp:{borderWidth:1.5,borderStyle:"dashed",borderRadius:5,padding:5,alignItems:"center",transform:[{rotate:"-9deg"}]},stampText:{fontFamily:fonts.subheading,fontSize:7,letterSpacing:0.5},journalGrid:{width:"100%",flex:1,alignContent:"space-evenly",flexDirection:"row",flexWrap:"wrap",justifyContent:"center",alignItems:"center",columnGap:8,rowGap:4,paddingVertical:4},tape:{position:"absolute",top:-7,left:"30%",width:"40%",height:17,zIndex:2,opacity:0.94,flexDirection:"row",justifyContent:"space-evenly",overflow:"hidden"},tapeStripe:{width:3,height:22,backgroundColor:"rgba(255,255,255,0.4)",transform:[{rotate:"25deg"}]},dateFoot:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:3,paddingTop:5,paddingBottom:3},dateText:{flex:1,fontFamily:fonts.subheading,fontSize:9},journalBottom:{width:"100%",flexDirection:"row",alignItems:"center",gap:8,paddingVertical:3},journalCaption:{fontFamily:fonts.heading,fontSize:17,textAlign:"center"},safe:{flex:1,backgroundColor:colors.background},content:{padding:20,gap:14,paddingBottom:40},title:{fontFamily:fonts.heading,fontSize:24,color:colors.text,textAlign:"center"},heading:{fontFamily:fonts.heading,fontSize:17,color:colors.text},note:{color:colors.textMuted,fontSize:13},tile:{flexDirection:"row",alignItems:"center",gap:12,padding:16,borderRadius:18,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border},collage:{width:"100%",aspectRatio:9/16,backgroundColor:colors.primarySoft,padding:10,gap:5,alignItems:"center",borderRadius:22,borderWidth:1,borderColor:"#DCD3FA",overflow:"hidden"},decorTop:{width:"100%",flexDirection:"row",justifyContent:"space-between",alignItems:"center"},kicker:{fontFamily:fonts.subheading,fontSize:10,letterSpacing:1.5,color:colors.primary,textAlign:"center"},collageTitle:{fontFamily:fonts.heading,fontSize:23,color:"#493B8C",textAlign:"center"},nameTag:{flexDirection:"row",alignItems:"center",gap:6,backgroundColor:colors.butter,borderRadius:20,paddingHorizontal:14,paddingVertical:5},petName:{fontFamily:fonts.heading,fontSize:16,color:"#493B8C"},grid:{width:"100%",flexDirection:"row",flexWrap:"wrap",justifyContent:"center",gap:10,paddingVertical:8},frame:{backgroundColor:"white",padding:6,borderRadius:10,borderWidth:0,shadowColor:"#493B8C",shadowOpacity:0.12,shadowRadius:3,shadowOffset:{width:0,height:2},elevation:2},photo:{borderRadius:5,backgroundColor:colors.surface},frameFoot:{height:18,alignItems:"center",justifyContent:"center"},footer:{flexDirection:"row",alignItems:"center",justifyContent:"center",gap:7,paddingVertical:5},brand:{fontFamily:fonts.subheading,fontSize:12,color:colors.primary},feedback:{alignItems:"center",justifyContent:"center",gap:5,padding:12,backgroundColor:colors.primarySoft,borderRadius:14},feedbackText:{fontFamily:fonts.heading,fontSize:15,color:colors.primary,textAlign:"center"},actions:{flexDirection:"row",gap:8},button:{flex:1,minWidth:0,backgroundColor:colors.primary,borderRadius:16,paddingVertical:12,paddingHorizontal:4,alignItems:"center",justifyContent:"center",gap:5,minHeight:72},white:{color:"white",fontFamily:fonts.heading,fontSize:16},disabled:{opacity:0.45},link:{color:colors.primary,fontFamily:fonts.heading,fontSize:16}});

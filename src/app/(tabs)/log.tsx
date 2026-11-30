@@ -1,3 +1,7 @@
+import { RoutePicker } from "@/components/walk/RoutePicker";
+import type { SavedWalk } from "@/lib/savedWalks";
+import { WalkRecorder } from "@/components/walk/WalkRecorder";
+import { RoutePreview } from "@/components/walk/RoutePreview";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
@@ -44,6 +48,10 @@ export default function LogScreen() {
   const [challenges, setChallenges] = useState<Challenge[]>([]);
   const [existingMemories, setExistingMemories] = useState<Memory[]>([]);
 
+  const [pickingRoute,setPickingRoute]=useState(false);
+  const [reference,setReference]=useState<SavedWalk|null>(null);
+  const [recording, setRecording] = useState(false);
+  const [walkRoute, setWalkRoute] = useState<Memory["walkRoute"]>(null);
   const [activity, setActivity] = useState<string | null>(null);
   const [duration, setDuration] = useState<number | "custom" | null>(null);
   const [otherActivity, setOtherActivity] = useState("");
@@ -95,6 +103,7 @@ export default function LogScreen() {
 
   const resetForm = () => {
     setActivity(null);
+    setWalkRoute(null);
     setDuration(null);
     setOtherActivity("");
     setCustomMinutes("");
@@ -108,6 +117,7 @@ export default function LogScreen() {
 
   const selectPet = (id: string) => {
     if (id === petId) return;
+    setWalkRoute(null);
     selectedPetStore.set(id);
     setParticipants([currentUserId()]);
   };
@@ -146,6 +156,7 @@ export default function LogScreen() {
     setError(null);
     try {
       await logActivity({
+        walkRoute: activity === "Walk" ? walkRoute : null,
         petId: pet.petId,
         createdBy: currentUserId(),
         activityType: activity,
@@ -219,9 +230,15 @@ export default function LogScreen() {
             />
             <ActivityGrid
               selected={activity}
-              onSelect={setActivity}
+              onSelect={value => { setActivity(value); if (value !== "Walk") setWalkRoute(null); }}
               species={pet?.species}
             />
+            {activity === "Walk" && <View style={[styles.challengePreview, styles.walkRouteSpacing]}>
+              <SectionHeader title="Walk route" hint="Optional" />
+              {walkRoute ? <><RoutePreview points={walkRoute.points}/><Text style={styles.challengePreviewDetail}>{(walkRoute.distanceMeters / 1609.344).toFixed(2)} mi recorded</Text><Pressable onPress={() => setWalkRoute(null)}><Text style={styles.challengePreviewName}>Remove route</Text></Pressable></> : <><Text style={styles.challengePreviewDetail}>Log a memory as usual, or record your GPS route.</Text><Pressable style={styles.button} onPress={() => {setReference(null);setRecording(true);}}><Text style={styles.buttonText}>Record walk</Text></Pressable><Pressable style={styles.button} onPress={()=>setPickingRoute(true)}><Text style={styles.buttonText}>Follow a past route</Text></Pressable></>}
+            </View>}
+            {pickingRoute && petId && auth.currentUser && <RoutePicker uid={auth.currentUser.uid} petId={petId} onClose={()=>setPickingRoute(false)} onChoose={w=>{setReference(w);setPickingRoute(false);setRecording(true);}}/>}
+            {recording && <WalkRecorder selectedRoute={reference??undefined} petId={petId??undefined} reference={reference?.route} onCancel={() => setRecording(false)} onBack={() => {setRecording(false);if(reference){setReference(null);setPickingRoute(true);}}} onFinish={route => { setRecording(false); setWalkRoute(route); setOccurredAt(new Date(route.startedAtMs)); setDuration("custom"); setCustomMinutes(String(Math.max(1, Math.round(route.durationSeconds / 60)))); }} />}
             {activity === "Other" && (
               <TextInput style={styles.otherInput} value={otherActivity} onChangeText={setOtherActivity} placeholder="What activity did you do?" placeholderTextColor={colors.textMuted} maxLength={100} accessibilityLabel="Custom activity name" />
             )}
@@ -317,6 +334,7 @@ const styles = StyleSheet.create({
   buttonText: { fontSize: 18, fontFamily: fonts.heading, color: "#FFFFFF" },
   summary: { fontSize: 14, color: colors.textMuted, textAlign: "center" },
   challengePreview: { padding: 16, borderRadius: 18, backgroundColor: colors.primarySoft, gap: 10 },
+  walkRouteSpacing: { marginTop: 12 },
   challengePreviewTitle: { fontFamily: fonts.heading, fontSize: 18, color: colors.primary },
   challengePreviewItem: { padding: 12, borderRadius: 12, backgroundColor: colors.surface, gap: 4 },
   challengePreviewName: { fontFamily: fonts.subheading, color: colors.text },

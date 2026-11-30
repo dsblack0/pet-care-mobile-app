@@ -38,10 +38,15 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Pawmily uses your location to remember where you and your pet were."
+          "locationWhenInUsePermission": "Pawmily uses your location to remember where you and your pet were.",
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true,
+          "locationAlwaysAndWhenInUsePermission": "Pawmily records your walk while the screen is locked or another app is open."
         }
       ],
-      "expo-notifications"
+      "expo-notifications",
+      "@maplibre/maplibre-react-native"
     ],
     "scheme": "petcare",
     "experiments": {

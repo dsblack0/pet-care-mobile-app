@@ -1,6 +1,7 @@
+import { canCreateCollage } from "@/lib/collageReward";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { router } from "expo-router";
-import { useEffect, useState } from "react";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -42,11 +43,22 @@ export default function MemoriesScreen() {
   const [filter, setFilter] = useState<string | null>(null);
   const [ownershipFilter, setOwnershipFilter] = useState<"all" | "mine" | "tagged">("all");
   const petId = pet?.petId;
+  const [collageAccess, setCollageAccess] = useState<{petId: string; version: typeof dataVersion} | null>(null);
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    setCollageAccess(null);
+    if (petId) canCreateCollage(petId).then(ok => {
+      if (active && ok) setCollageAccess({petId, version: dataVersion});
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [petId, dataVersion]));
 
   useEffect(() => {
     if (!petId) return;
     (async () => setPage(await fetchMemoriesPage(petId)))();
   }, [petId, dataVersion]);
+
+  const collageUnlocked = !!petId && collageAccess?.petId === petId && collageAccess.version === dataVersion;
 
   const selectPet = (id: string) => {
     selectedPetStore.set(id);
@@ -89,19 +101,16 @@ export default function MemoriesScreen() {
               <Ionicons name="add" size={20} color="#FFFFFF" />
               <Text style={styles.actionPrimaryText}>Log memory</Text>
             </Pressable>
-            <Pressable
-              style={[
-                styles.action,
-                styles.actionOutline,
-                page.thisMonth.length === 0 && styles.buttonDisabled,
-              ]}
-              onPress={() => router.push("/memories/recap")}
-              disabled={page.thisMonth.length === 0}
-              accessibilityRole="button"
-            >
-              <Ionicons name="grid-outline" size={18} color={colors.primary} />
-              <Text style={styles.actionOutlineText}>Create collage</Text>
-            </Pressable>
+            {collageUnlocked && (
+              <Pressable
+                style={[styles.action, styles.actionOutline]}
+                onPress={() => router.push("/memories/recap")}
+                accessibilityRole="button"
+              >
+                <Ionicons name="grid-outline" size={18} color={colors.primary} />
+                <Text style={styles.actionOutlineText}>Create collage</Text>
+              </Pressable>
+            )}
           </View>
 
           {page.yearAgo && (
@@ -250,7 +259,6 @@ const styles = StyleSheet.create({
     borderColor: colors.primarySoft,
   },
   actionOutlineText: { fontSize: 16, fontFamily: fonts.heading, color: colors.primary },
-  buttonDisabled: { opacity: 0.45 },
   card: {
     borderRadius: 20,
     borderWidth: 1.5,

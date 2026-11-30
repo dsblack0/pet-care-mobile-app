@@ -102,6 +102,7 @@ function toMemory(s: QueryDocumentSnapshot): Memory {
   const d = s.data();
   return {
     memoryId: s.id,
+    walkRoute: d.walkRoute ?? null,
     petId: d.petId,
     createdBy: d.createdBy,
     createdAt: d.createdAt ?? d.occurredAt,

@@ -1,3 +1,4 @@
+import { isCollageReward } from "@/lib/collageReward";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, type Href } from "expo-router";
 import type { ComponentProps } from "react";
@@ -123,7 +124,8 @@ export default function RewardsScreen() {
                 </Text>
               )}
               {page.unlocked.map((r, i) => {
-                const d = DISPLAY[r.rewardId] ?? DEFAULT_DISPLAY;
+                const collage = isCollageReward(r);
+                const d = collage ? { icon: "images-outline" as IconName, bg: colors.mint, fg: "#3F8A57", action: "Unlocked", href: undefined } : DISPLAY[r.rewardId] ?? DEFAULT_DISPLAY;
                 return (
                   <View
                     key={r.rewardId}
