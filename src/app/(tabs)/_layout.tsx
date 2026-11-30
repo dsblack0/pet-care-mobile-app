@@ -77,6 +77,8 @@ export default function TabLayout() {
   // route replacement for all three tabs avoids competing navigation actions.
   const overviewTabListeners = (overview: "/(tabs)/challenges" | "/(tabs)/memories" | "/(tabs)/family") => ({
     tabPress: (event: { preventDefault: () => void }) => {
+      // Already on this tab's main screen: do nothing, so it doesn't reopen.
+      if (pathname === overview.replace("/(tabs)", "")) return;
       event.preventDefault();
       router.replace(overview);
     },
