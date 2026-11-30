@@ -25,13 +25,13 @@ const DISPLAY: Record<
   reward001: {
     icon: "pricetag-outline",
     bg: colors.peach,
-    fg: "#C06A1F",
+    fg: colors.peachText,
     action: "Redeem",
   },
   reward002: {
     icon: "images-outline",
     bg: colors.mint,
-    fg: "#3F8A57",
+    fg: colors.mintText,
     action: "Create",
     href: "/memories/recap",
   },
@@ -44,7 +44,7 @@ const DISPLAY: Record<
   reward004: {
     icon: "print-outline",
     bg: colors.butter,
-    fg: "#B07A00",
+    fg: colors.butterText,
     action: "Order",
   },
 };

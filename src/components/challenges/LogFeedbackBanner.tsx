@@ -10,7 +10,6 @@ import { logFeedbackStore } from "@/lib/store";
 
 /** How long the banner stays before it hides itself. */
 const VISIBLE_MS = 8000;
-const GREEN = "#2E7D4F";
 
 /** Floats over Home once after saving a log: which challenges it moved, or none. */
 export function LogFeedbackBanner() {
@@ -32,7 +31,7 @@ export function LogFeedbackBanner() {
       accessibilityRole="alert"
     >
       <View style={styles.header}>
-        <Ionicons name="checkmark-circle" size={22} color={GREEN} />
+        <Ionicons name="checkmark-circle" size={22} color={colors.primary} />
         <Text style={styles.heading}>Memory logged</Text>
         <Pressable
           onPress={() => logFeedbackStore.set(null)}
@@ -64,7 +63,7 @@ export function LogFeedbackBanner() {
             <ProgressBar
               value={item.goal > 0 ? item.progress / item.goal : 0}
               height={4}
-              color={item.completed ? GREEN : colors.primary}
+              color={item.completed ? colors.honey : colors.sage}
             />
           </View>
         ))
@@ -98,5 +97,5 @@ const styles = StyleSheet.create({
   },
   title: { flex: 1, fontSize: 14, fontFamily: fonts.subheading, color: colors.text },
   muted: { fontSize: 13, fontFamily: fonts.subheading, color: colors.textMuted },
-  done: { color: GREEN },
+  done: { color: colors.doneText },
 });
