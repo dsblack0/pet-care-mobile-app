@@ -228,18 +228,17 @@ export default function LogScreen() {
               title={`What did ${pet?.name ?? "your pet"} do?`}
               hint="Required"
             />
-            <ActivityGrid selected={activity} onSelect={value => { setActivity(value); if (value !== "Walk") setWalkRoute(null); }} />
-            {activity === "Walk" && <View style={styles.challengePreview}>
-              <Text style={styles.challengePreviewTitle}>Walk route (optional)</Text>
+            <ActivityGrid
+              selected={activity}
+              onSelect={value => { setActivity(value); if (value !== "Walk") setWalkRoute(null); }}
+              species={pet?.species}
+            />
+            {activity === "Walk" && <View style={[styles.challengePreview, styles.walkRouteSpacing]}>
+              <SectionHeader title="Walk route" hint="Optional" />
               {walkRoute ? <><RoutePreview points={walkRoute.points}/><Text style={styles.challengePreviewDetail}>{(walkRoute.distanceMeters / 1609.344).toFixed(2)} mi recorded</Text><Pressable onPress={() => setWalkRoute(null)}><Text style={styles.challengePreviewName}>Remove route</Text></Pressable></> : <><Text style={styles.challengePreviewDetail}>Log a memory as usual, or record your GPS route.</Text><Pressable style={styles.button} onPress={() => {setReference(null);setRecording(true);}}><Text style={styles.buttonText}>Record walk</Text></Pressable><Pressable style={styles.button} onPress={()=>setPickingRoute(true)}><Text style={styles.buttonText}>Follow a past route</Text></Pressable></>}
             </View>}
             {pickingRoute && petId && auth.currentUser && <RoutePicker uid={auth.currentUser.uid} petId={petId} onClose={()=>setPickingRoute(false)} onChoose={w=>{setReference(w);setPickingRoute(false);setRecording(true);}}/>}
             {recording && <WalkRecorder selectedRoute={reference??undefined} petId={petId??undefined} reference={reference?.route} onCancel={() => setRecording(false)} onBack={() => {setRecording(false);if(reference){setReference(null);setPickingRoute(true);}}} onFinish={route => { setRecording(false); setWalkRoute(route); setOccurredAt(new Date(route.startedAtMs)); setDuration("custom"); setCustomMinutes(String(Math.max(1, Math.round(route.durationSeconds / 60)))); }} />}
-            <ActivityGrid
-              selected={activity}
-              onSelect={setActivity}
-              species={pet?.species}
-            />
             {activity === "Other" && (
               <TextInput style={styles.otherInput} value={otherActivity} onChangeText={setOtherActivity} placeholder="What activity did you do?" placeholderTextColor={colors.textMuted} maxLength={100} accessibilityLabel="Custom activity name" />
             )}
@@ -335,6 +334,7 @@ const styles = StyleSheet.create({
   buttonText: { fontSize: 18, fontFamily: fonts.heading, color: "#FFFFFF" },
   summary: { fontSize: 14, color: colors.textMuted, textAlign: "center" },
   challengePreview: { padding: 16, borderRadius: 18, backgroundColor: colors.primarySoft, gap: 10 },
+  walkRouteSpacing: { marginTop: 12 },
   challengePreviewTitle: { fontFamily: fonts.heading, fontSize: 18, color: colors.primary },
   challengePreviewItem: { padding: 12, borderRadius: 12, backgroundColor: colors.surface, gap: 4 },
   challengePreviewName: { fontFamily: fonts.subheading, color: colors.text },

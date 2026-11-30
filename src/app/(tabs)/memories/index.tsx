@@ -58,6 +58,8 @@ export default function MemoriesScreen() {
     (async () => setPage(await fetchMemoriesPage(petId)))();
   }, [petId, dataVersion]);
 
+  const collageUnlocked = !!petId && collageAccess?.petId === petId && collageAccess.version === dataVersion;
+
   const selectPet = (id: string) => {
     selectedPetStore.set(id);
     setFilter(null);
@@ -99,19 +101,16 @@ export default function MemoriesScreen() {
               <Ionicons name="add" size={20} color="#FFFFFF" />
               <Text style={styles.actionPrimaryText}>Log memory</Text>
             </Pressable>
-            <Pressable
-              style={[
-                styles.action,
-                styles.actionOutline,
-                page.thisMonth.length === 0 && styles.buttonDisabled,
-              ]}
-              onPress={() => router.push("/memories/recap")}
-              disabled={page.thisMonth.length === 0}
-              accessibilityRole="button"
-            >
-              <Ionicons name="grid-outline" size={18} color={colors.primary} />
-              <Text style={styles.actionOutlineText}>Create collage</Text>
-            </Pressable>
+            {collageUnlocked && (
+              <Pressable
+                style={[styles.action, styles.actionOutline]}
+                onPress={() => router.push("/memories/recap")}
+                accessibilityRole="button"
+              >
+                <Ionicons name="grid-outline" size={18} color={colors.primary} />
+                <Text style={styles.actionOutlineText}>Create collage</Text>
+              </Pressable>
+            )}
           </View>
 
           {page.yearAgo && (
@@ -260,7 +259,6 @@ const styles = StyleSheet.create({
     borderColor: colors.primarySoft,
   },
   actionOutlineText: { fontSize: 16, fontFamily: fonts.heading, color: colors.primary },
-  buttonDisabled: { opacity: 0.45 },
   card: {
     borderRadius: 20,
     borderWidth: 1.5,
