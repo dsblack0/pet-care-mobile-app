@@ -1,5 +1,11 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useRef, useState, type ComponentProps, type ReactNode } from "react";
+import {
+  useRef,
+  useState,
+  type ComponentProps,
+  type ComponentRef,
+  type ReactNode,
+} from "react";
 import {
   Modal,
   Pressable,
@@ -38,7 +44,7 @@ export function DropdownMenu({
   accessibilityLabel,
   children,
 }: Props) {
-  const trigger = useRef<View>(null);
+  const trigger = useRef<ComponentRef<typeof Pressable>>(null);
   const { width } = useWindowDimensions();
   const [anchor, setAnchor] = useState<{
     x: number;
