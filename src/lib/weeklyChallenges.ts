@@ -21,6 +21,7 @@ import {
   petRef,
   userRef,
 } from "@/lib/db";
+import { currentWeek, weekEnd, weekStart } from "@/lib/format";
 import { dataVersionStore } from "@/lib/store";
 import { activitiesFor, presetTemplates, speciesKey } from "@/constants/species";
 import type {
@@ -37,16 +38,6 @@ const categories: Record<string, Category> = {
   Groom: "grooming",
   Medication: "medication",
 };
-export function sundayUTC(now: Date) {
-  const d = new Date(
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
-  );
-  d.setUTCDate(d.getUTCDate() - d.getUTCDay());
-  return d.toISOString().slice(0, 10);
-}
-export function weekEnd(start: string) {
-  return new Date(Date.parse(start + "T00:00:00.000Z") + 7 * 86400000 - 1);
-}
 function stateRef(petId: string) {
   return doc(db, "pets", petId, "challengeWeeks", "current");
 }
@@ -79,7 +70,7 @@ export async function regenerateFamilyChallenges(
     throw new Error("Switch this family to Pawmily Plus first.");
   const pet = await getPet(petId);
   if (!pet) throw new Error("Pet not found");
-  const week = sundayUTC(new Date());
+  const week = currentWeek();
   const state = stateRef(petId);
   // A lease prevents two devices from generating the same week concurrently.
   // Stale leases can be retried after five minutes.
@@ -192,7 +183,7 @@ export async function regenerateFamilyChallenges(
     );
     // Persist as the app's existing Firestore schema, with DocumentReferences and Timestamps.
     const batch = writeBatch(db);
-    const start = Timestamp.fromDate(new Date(week + "T00:00:00.000Z"));
+    const start = Timestamp.fromDate(weekStart(week));
     const end = Timestamp.fromDate(weekEnd(week));
     const oldCurrent = existing.filter(
       (c) =>
@@ -312,7 +303,7 @@ export async function expireFinishedChallenges(petId: string): Promise<void> {
  */
 export async function ensureWeeklyChallenges(petId: string): Promise<void> {
   await expireFinishedChallenges(petId);
-  const week = sundayUTC(new Date());
+  const week = currentWeek();
   const hasSet = (await getChallengesForPet(petId)).some(
     (c) =>
       c.generationWeek === week &&
@@ -391,8 +382,8 @@ export async function createFreePresetChallenges(petId: string): Promise<void> {
       completionStatus: "cancelled",
     });
   }
-  const week = sundayUTC(new Date());
-  const start = Timestamp.fromDate(new Date(week + "T00:00:00.000Z"));
+  const week = currentWeek();
+  const start = Timestamp.fromDate(weekStart(week));
   const end = Timestamp.fromDate(weekEnd(week));
   for (const t of chosen) {
     batch.set(doc(collection(db, "challenges")), {

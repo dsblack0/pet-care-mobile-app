@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { goBackToVisitedPage } from "@/lib/navigationHistory";
 
+import { BackButton } from "@/components/BackButton";
 import { PetSwitcherSheet } from "@/components/pet/PetSwitcherSheet";
 
 import { colors, fonts } from "@/constants/theme";
@@ -49,17 +50,7 @@ export function HomeHeader({
   return (
     <View style={styles.bar}>
       <View style={styles.leading}>
-        {showBack && (
-          <Pressable
-            style={styles.back}
-            onPress={goBack}
-            accessibilityRole="button"
-            accessibilityLabel="Back"
-            hitSlop={8}
-          >
-            <Ionicons name="chevron-back" size={26} color={colors.text} />
-          </Pressable>
-        )}
+        {showBack && <BackButton onPress={goBack} style={styles.back} />}
         <Pressable
           style={styles.petButton}
           onPress={() => setPickerOpen(true)}
@@ -150,13 +141,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginRight: 8,
   },
-  back: {
-    width: 32,
-    height: 40,
-    marginLeft: -8,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  back: { marginRight: 10 },
   shrink: { flexShrink: 1 },
   petButton: {
     flexShrink: 1,
