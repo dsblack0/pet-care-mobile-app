@@ -59,6 +59,8 @@ export function challengeSource(
 export type ChallengesPage = {
   active: Challenge[];
   completed: Challenge[];
+  /** Completed, cancelled and expired challenges, newest first. */
+  history: Challenge[];
   usersById: Record<string, User>;
 };
 
@@ -77,6 +79,9 @@ export async function fetchChallenges(petId: string): Promise<ChallengesPage> {
         (a, b) =>
           (b.completedAt?.toMillis() ?? 0) - (a.completedAt?.toMillis() ?? 0),
       ),
+    history: mine
+      .filter((c) => c.completionStatus !== "in_progress")
+      .sort((a, b) => b.endDate.toMillis() - a.endDate.toMillis()),
     usersById,
   };
 }
@@ -121,10 +126,28 @@ export async function fetchChallengeDetail(
   return { challenge, rows };
 }
 
-/** Stop an active challenge. It stays in the data with completionStatus "cancelled". */
-export async function cancelChallenge(challengeId: string): Promise<void> {
+/** Choices shown when the owner cancels a challenge. The answer is passed to the AI. */
+export const CANCEL_REASONS = [
+  "Too hard",
+  "Not relevant",
+  "Pet unwell",
+  "Other reason",
+] as const;
+
+/**
+ * Owner only: stop an active challenge. It stays in the data with completionStatus
+ * "cancelled", so it still shows in history.
+ */
+export async function cancelChallenge(
+  challengeId: string,
+  reason: string | null = null,
+): Promise<void> {
+  const challenge = await getChallenge(challengeId);
+  if (!challenge) throw new Error("This challenge no longer exists.");
+  await requirePetOwner(challenge.petId.id);
   await updateDoc(doc(db, "challenges", challengeId), {
     completionStatus: "cancelled",
+    cancelReason: reason,
   });
   dataVersionStore.set(dataVersionStore.get() + 1);
 }
@@ -199,7 +222,7 @@ export async function isPetOwner(petId: string, userId: string) {
 
 async function requirePetOwner(petId: string) {
   if (!(await isPetOwner(petId, currentUserId())))
-    throw new Error("Only the pet's owner can add or edit challenges.");
+    throw new Error("Only the pet's owner can add, edit or cancel challenges.");
 }
 
 /** The parts of a challenge the owner can change after it starts. */

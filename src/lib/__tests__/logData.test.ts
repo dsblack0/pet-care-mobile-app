@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { fetchPointsTable, logActivity, type LogActivityInput } from '@/lib/logData';
 import { uploadImage } from '@/lib/storage';
 import { dataVersionStore } from '@/lib/store';
@@ -34,6 +34,11 @@ function input(overrides: Partial<LogActivityInput> = {}): LogActivityInput {
 
 const savedMemories = () => __all('memories').map(([, data]) => data);
 
+// logActivity adds the log's points to the pet in the same transaction, so the pet must exist.
+beforeEach(() => {
+  __seed('pets', PET, { name: 'Milo', species: 'Dog', totalPoints: 0, level: 1 });
+});
+
 describe('logActivity', () => {
   it('saves a memory with refs, points and no location by default', async () => {
     const memory = await logActivity(input({ durationMinutes: 30, description: 'Park loop' }));
@@ -44,7 +49,8 @@ describe('logActivity', () => {
     expect(memory.participants).toEqual([new DocumentReference('users', ALEX)]);
     expect(memory.durationMinutes).toBe(30);
     expect(memory.description).toBe('Park loop');
-    expect(memory.basePoints).toBe(20);
+    // Logs no longer earn base points; points come from challenges and the together bonus.
+    expect(memory.basePoints).toBe(0);
     expect(memory.location).toBeNull();
     expect(memory.photoPath).toBeNull();
   });
