@@ -133,6 +133,27 @@ export default function ChallengeProgressScreen() {
             </View>
           </View>
 
+          {active && (
+            <Pressable
+              style={styles.logButton}
+              onPress={() => {
+                const assignee = c.participants.length === 1 ? c.participants[0].id : undefined;
+                router.navigate({
+                  pathname: "/log",
+                  params: {
+                    activity: c.activityTypes[0],
+                    t: String(Date.now()),
+                    ...(assignee && assignee !== currentUserId() ? { participant: assignee } : {}),
+                  },
+                });
+              }}
+              accessibilityRole="button"
+            >
+              <Ionicons name="add" size={22} color="#FFFFFF" />
+              <Text style={styles.logButtonText}>Log for this challenge</Text>
+            </Pressable>
+          )}
+
           {active && isOwner && (
             <Pressable
               style={styles.edit}
@@ -317,6 +338,16 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 8,
   },
+  logButton: {
+    height: 52,
+    borderRadius: 16,
+    backgroundColor: colors.primary,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
+  logButtonText: { fontSize: 16, fontFamily: fonts.heading, color: "#FFFFFF" },
   editText: { fontSize: 16, fontFamily: fonts.heading, color: colors.primary },
   cancelText: { fontSize: 16, fontFamily: fonts.heading, color: "#B5442A" },
   backdrop: {

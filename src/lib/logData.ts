@@ -18,10 +18,11 @@ import {
 } from "@/lib/db";
 import { resolveLocationForSave } from "@/lib/location";
 import { challengeChanges, levelForTotal } from "@/lib/challengeAccounting";
+import { countsToward } from "@/lib/challengeProgress";
 import { toDate } from "@/lib/homeData";
 import { isSameDay } from "@/lib/format";
 import { uploadImage } from "@/lib/storage";
-import { dataVersionStore } from "@/lib/store";
+import { dataVersionStore, logFeedbackStore, type LogFeedbackItem } from "@/lib/store";
 import type { Memory, User } from "@/types/firestore";
 import { db } from "../../firebaseConfig";
 import {
@@ -120,13 +121,30 @@ export async function logActivity(input: LogActivityInput): Promise<Memory> {
     getLevels(), getMemoriesForPet(input.petId), getChallengesForPet(input.petId),
   ]);
   const earned = input.participants.length > 1 ? 5 : 0;
+  let feedback: LogFeedbackItem[] = [];
   await runTransaction(db, async (tx) => {
     const petDocument = doc(db, "pets", input.petId);
     const petSnapshot = await tx.get(petDocument);
     const challengeDocs = await Promise.all(challenges.filter((c) => c.completionStatus !== "cancelled").map((c) => tx.get(doc(db, "challenges", c.challengeId))));
     if (!petSnapshot.exists()) throw new Error("Pet no longer exists.");
-    const allMemories = [...existingMemories, { memoryId, ...newMemory } as Memory];
-    const changes = challengeChanges(challenges, allMemories);
+    const loggedMemory = { memoryId, ...newMemory } as Memory;
+    const allMemories = [...existingMemories, loggedMemory];
+    // Only challenges this log counts toward are recounted; the rest are left alone.
+    const changes = challengeChanges(
+      challenges.filter((c) => countsToward(c, loggedMemory)),
+      allMemories,
+    );
+    feedback = changes
+      .filter((c) => c.challenge.completionStatus === "in_progress" && c.progress > c.challenge.progress)
+      .map((c) => ({
+        challengeId: c.challenge.challengeId,
+        title: c.challenge.title,
+        progress: c.progress,
+        goal: c.challenge.goal,
+        goalType: c.challenge.goalType,
+        pointReward: Number(c.challenge.pointReward ?? 0),
+        completed: c.complete,
+      }));
     const challengeDelta = challengeDocs.reduce((sum, snap) => {
       const change = changes.find(c => c.challenge.challengeId === snap.id);
       if (!snap.exists() || snap.data().completionStatus === "cancelled" || !change) return sum;
@@ -153,6 +171,7 @@ export async function logActivity(input: LogActivityInput): Promise<Memory> {
     }
   });
   const memory: Memory = { memoryId, ...newMemory };
+  logFeedbackStore.set(feedback);
   dataVersionStore.set(dataVersionStore.get() + 1);
   return memory;
 }

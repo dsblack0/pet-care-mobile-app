@@ -164,18 +164,16 @@ export async function regenerateFamilyChallenges(
       throw new Error(
         `Generated ${aiChallenges.length} of ${aiCount} AI challenges; nothing was saved.`,
       );
-    // Fill the rest with default challenges, preferring activities the AI didn't use.
+    // Fill the rest with default challenges for activities the AI didn't use.
     const aiActivities = new Set(
       aiChallenges.flatMap((c) => c.activityTypes),
     );
-    const defaults = availableDefaults(pet, pref, members).sort(
-      (a, b) =>
-        Number(aiActivities.has(a.activity)) -
-        Number(aiActivities.has(b.activity)),
+    const defaults = availableDefaults(pet, pref, members).filter(
+      (t) => !aiActivities.has(t.activity),
     );
     if (!defaults.length)
       throw new Error(
-        "Choose at least one eligible challenge activity in Preferences.",
+        "Turn on more challenge activities in Preferences so default challenges don't repeat AI ones.",
       );
     const chosenDefaults = Array.from(
       { length: settings.weeklyCount - aiCount },
@@ -205,6 +203,7 @@ export async function regenerateFamilyChallenges(
         title: c.title,
         description: "",
         completionStatus: "in_progress",
+        createdAt: Timestamp.now(),
         startDate: start,
         endDate: end,
         progress: 0,
@@ -230,6 +229,7 @@ export async function regenerateFamilyChallenges(
         title: t.title,
         description: "",
         completionStatus: "in_progress",
+        createdAt: Timestamp.now(),
         startDate: start,
         endDate: end,
         progress: 0,
@@ -398,6 +398,7 @@ export async function createFreePresetChallenges(petId: string): Promise<void> {
       title: t.title,
       description: "",
       completionStatus: "in_progress",
+      createdAt: Timestamp.now(),
       startDate: start,
       endDate: end,
       progress: 0,

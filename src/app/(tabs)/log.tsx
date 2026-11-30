@@ -1,5 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import {
   KeyboardAvoidingView,
@@ -29,6 +29,7 @@ import type { Place } from "@/lib/location";
 import { fetchFamily, logActivity } from "@/lib/logData";
 import { getChallengesForPet, getMemoriesForPet } from "@/lib/db";
 import { challengeChanges } from "@/lib/challengeAccounting";
+import { countsToward } from "@/lib/challengeProgress";
 import { getUserReference, getPetReference } from "../../../firebaseServices/memoriesService";
 import { Timestamp } from "firebase/firestore";
 import type { Challenge, Memory } from "@/types/firestore";
@@ -57,13 +58,30 @@ export default function LogScreen() {
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
-      setParticipants(user ? [user.uid] : []);
+      // Keep a challenge's preselected assignee if this is the same user.
+      setParticipants((cur) =>
+        user ? (cur.includes(user.uid) ? cur : [user.uid]) : [],
+      );
     });
     return unsubscribe;
   }, []);
 
   const { pets, pet } = usePets();
   const petId = pet?.petId;
+
+  // "Log for this challenge" opens this tab with the activity (and assignee) chosen.
+  // Each tap sends a new `t`, so the same activity can be picked again later.
+  const params = useLocalSearchParams<{ activity?: string; participant?: string; t?: string }>();
+  const [appliedParams, setAppliedParams] = useState<string | undefined>();
+  if (params.activity && params.t && params.t !== appliedParams) {
+    setAppliedParams(params.t);
+    setActivity(params.activity);
+    setParticipants(
+      [auth.currentUser?.uid, params.participant].filter(
+        (id): id is string => !!id,
+      ),
+    );
+  }
 
 
 
@@ -104,11 +122,15 @@ export default function LogScreen() {
   const minutes = duration === "custom" ? Number(customMinutes) : (duration ?? undefined);
   const basePoints = 0;
   const bonusPoints = participants.length > 1 ? 5 : 0;
-  const projected = activity && petId ? challengeChanges(challenges, [...existingMemories, {
+  const previewMemory = activity && petId ? {
     memoryId: "preview", petId: getPetReference(petId), createdBy: getUserReference(currentUserId()),
     occurredAt: Timestamp.fromDate(occurredAt), activityType: activity,
     participants: participants.map(getUserReference), durationMinutes: minutes ?? null,
-  } as Memory]).filter(c => c.challenge.completionStatus === "in_progress" && c.progress > c.challenge.progress) : [];
+  } as Memory : null;
+  const projected = previewMemory ? challengeChanges(
+    challenges.filter((c) => countsToward(c, previewMemory)),
+    [...existingMemories, previewMemory],
+  ).filter(c => c.challenge.completionStatus === "in_progress" && c.progress > c.challenge.progress) : [];
   const canSubmit =
     !!pet &&
     !!activity &&

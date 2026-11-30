@@ -9,6 +9,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { LogFeedbackBanner } from "@/components/challenges/LogFeedbackBanner";
 import { HomeHeader } from "@/components/home/HomeHeader";
 import { HALO_SIZE, PetCard } from "@/components/home/PetCard";
 import { RecentCard } from "@/components/home/RecentCard";
@@ -83,6 +84,10 @@ export default function HomeScreen() {
         }
       />
 
+      <View style={styles.banner}>
+        <LogFeedbackBanner />
+      </View>
+
       {loading ? (
         <View style={styles.center}>
           <ActivityIndicator color={colors.primary} />
@@ -143,6 +148,7 @@ export default function HomeScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
+  banner: { paddingHorizontal: 20 },
   scroll: { flex: 1, backgroundColor: colors.background },
   content: { padding: 20, paddingTop: 8, gap: 26, paddingBottom: 40 },
   greeting: {
