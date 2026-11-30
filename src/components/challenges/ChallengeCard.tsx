@@ -31,12 +31,7 @@ function unitFor(c: Challenge): string {
   }
 }
 
-/** Days and sessions show one dot per step; minutes and big goals use a bar. */
-function usesDots(c: Challenge): boolean {
-  return c.goalType !== "duration" && c.goalType !== "minutes" && c.goal <= 7;
-}
-
-/** Who a challenge is for: "Shared", "For Alex", or "Individual". */
+/** Who a challenge is for: "Shared", "Assigned to Alex", or "Individual". */
 export function ChallengeOwner({
   challenge,
   ownerName,
@@ -53,13 +48,17 @@ export function ChallengeOwner({
         color={colors.textMuted}
       />
       <Text style={styles.metaText}>
-        {shared ? "Shared" : ownerName ? `For ${ownerName}` : "Individual"}
+        {shared
+          ? "Shared"
+          : ownerName
+            ? `Assigned to ${ownerName}`
+            : "Individual"}
       </Text>
     </View>
   );
 }
 
-/** "2 / 7 days  29%" with per-step segments, or a bar for minutes and big goals. */
+/** "2 / 7 days" and the percentage, over one thin bar. */
 export function ChallengeProgress({ challenge }: { challenge: Challenge }) {
   const done = challenge.completionStatus === "completed";
   const ratio = challenge.goal > 0 ? challenge.progress / challenge.goal : 0;
@@ -71,31 +70,14 @@ export function ChallengeProgress({ challenge }: { challenge: Challenge }) {
         <Text style={styles.count}>
           {challenge.progress} / {challenge.goal} {unitFor(challenge)}
         </Text>
-        <Text style={[styles.pct, { color: accent }]}>{pct}%</Text>
+        <Text style={[styles.pct, done && { color: GREEN }]}>{pct}%</Text>
       </View>
-      {usesDots(challenge) ? (
-        <View
-          style={styles.dots}
-          accessibilityLabel={`${challenge.progress} of ${challenge.goal} done`}
-        >
-          {Array.from({ length: challenge.goal }, (_, i) => (
-            <View
-              key={i}
-              style={[
-                styles.dot,
-                i < challenge.progress && { backgroundColor: accent },
-              ]}
-            />
-          ))}
-        </View>
-      ) : (
-        <ProgressBar value={ratio} height={6} color={accent} />
-      )}
+      <ProgressBar value={ratio} height={6} color={accent} />
     </View>
   );
 }
 
-/** Clock and days left (amber when ending soon), or how it ended; plus the reward pill. */
+/** Days left (amber when ending soon), or how it ended; plus the reward. */
 export function ChallengeFooter({ challenge }: { challenge: Challenge }) {
   const status = challenge.completionStatus;
   const done = status === "completed";
@@ -121,9 +103,7 @@ export function ChallengeFooter({ challenge }: { challenge: Challenge }) {
         <Text style={[styles.time, { color: timeColor }]}>{timeText}</Text>
       </View>
       {!done && (
-        <View style={styles.reward}>
-          <Text style={styles.rewardText}>+{challenge.pointReward} Points</Text>
-        </View>
+        <Text style={styles.reward}>{challenge.pointReward} pts</Text>
       )}
     </View>
   );
@@ -140,23 +120,46 @@ export function ChallengeCard({ challenge, usersById, showSource }: Props) {
   const status = challenge.completionStatus;
   const closed = status === "cancelled" || status === "expired";
   const ownerName = usersById[challenge.participants[0]?.id ?? ""]?.name;
+  // The whole card is one button, so screen readers hear one summary.
+  const summary = [
+    challenge.title,
+    challenge.participants.length > 1
+      ? "Shared"
+      : ownerName
+        ? `Assigned to ${ownerName}`
+        : "",
+    `${challenge.progress} of ${challenge.goal} done`,
+  ]
+    .filter(Boolean)
+    .join(", ");
 
   return (
     <Pressable
-      style={[styles.card, closed && styles.closed]}
+      style={({ pressed }) => [
+        styles.card,
+        closed && styles.closed,
+        pressed && styles.pressed,
+      ]}
       onPress={() => router.push(`/challenges/${challenge.challengeId}`)}
       accessibilityRole="button"
+      accessibilityLabel={summary}
+      accessibilityHint="Opens the challenge details"
     >
       <View style={styles.top}>
         <ChallengeIcon challenge={challenge} />
         <View style={styles.titleBlock}>
           <Text style={styles.title}>{challenge.title}</Text>
           <View style={styles.meta}>
-            {showSource && <ChallengeSourceBadge challenge={challenge} />}
             <ChallengeOwner challenge={challenge} ownerName={ownerName} />
+            {showSource && <ChallengeSourceBadge challenge={challenge} />}
           </View>
         </View>
-        <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+        <Ionicons
+          name="chevron-forward"
+          size={22}
+          color={colors.primary}
+          style={styles.chevron}
+        />
       </View>
       <ChallengeProgress challenge={challenge} />
       <ChallengeFooter challenge={challenge} />
@@ -166,50 +169,41 @@ export function ChallengeCard({ challenge, usersById, showSource }: Props) {
 
 const styles = StyleSheet.create({
   card: {
-    gap: 12,
-    padding: 14,
-    borderRadius: 18,
-    borderWidth: 1,
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
     backgroundColor: colors.surface,
   },
   closed: { opacity: 0.65 },
-  top: { flexDirection: "row", alignItems: "center", gap: 12 },
-  titleBlock: { flex: 1, gap: 4 },
-  title: { fontSize: 16, fontFamily: fonts.heading, color: colors.text },
-  meta: { flexDirection: "row", alignItems: "center", gap: 10 },
+  pressed: { backgroundColor: colors.primarySoft, transform: [{ scale: 0.98 }] },
+  chevron: { marginTop: 1 },
+  top: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
+  titleBlock: { flex: 1, gap: 3 },
+  title: { fontSize: 17, fontFamily: fonts.heading, color: colors.text },
+  meta: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    flexWrap: "wrap",
+  },
   metaItem: { flexDirection: "row", alignItems: "center", gap: 4 },
   metaText: { fontSize: 13, color: colors.textMuted },
-  progressBlock: { gap: 8 },
+  progressBlock: { gap: 6 },
   progressText: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "baseline",
   },
   count: { fontSize: 14, fontFamily: fonts.subheading, color: colors.text },
-  pct: { fontSize: 14, fontFamily: fonts.heading },
-  dots: { flexDirection: "row", gap: 6 },
-  dot: {
-    flex: 1,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: colors.track,
-  },
+  pct: { fontSize: 13, fontFamily: fonts.subheading, color: colors.textMuted },
   bottom: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
   },
   time: { fontSize: 13, fontFamily: fonts.subheading },
-  reward: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
-    backgroundColor: colors.primarySoft,
-  },
-  rewardText: {
-    fontSize: 13,
-    fontFamily: fonts.heading,
-    color: colors.primary,
-  },
+  reward: { fontSize: 13, fontFamily: fonts.subheading, color: colors.primary },
 });

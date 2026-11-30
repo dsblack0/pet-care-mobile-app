@@ -99,7 +99,6 @@ export default function ChallengeProgressScreen() {
               <View style={styles.flex}>
                 <Text style={styles.title}>{c.title}</Text>
                 <View style={styles.kindRow}>
-                  <ChallengeSourceBadge challenge={c} />
                   <ChallengeOwner
                     challenge={c}
                     ownerName={
@@ -108,6 +107,7 @@ export default function ChallengeProgressScreen() {
                       )?.user.name
                     }
                   />
+                  <ChallengeSourceBadge challenge={c} />
                 </View>
               </View>
             </View>
