@@ -13,9 +13,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { AvatarStack } from "@/components/challenges/AvatarStack";
-import { ChallengeIcon } from "@/components/challenges/ChallengeIcon";
-import { ChallengeSourceBadge } from "@/components/challenges/ChallengeSourceBadge";
+import { ChallengeCard } from "@/components/challenges/ChallengeCard";
 import { DropdownMenu } from "@/components/DropdownMenu";
 import { HomeHeader } from "@/components/home/HomeHeader";
 import { ProgressBar } from "@/components/home/ProgressBar";
@@ -25,13 +23,11 @@ import { useIsPetOwner } from "@/hooks/useIsPetOwner";
 import { currentUserId } from "@/lib/auth";
 import { usePets } from "@/hooks/usePets";
 import {
-  challengeKind,
   fetchChallenges,
   fetchRewards,
   type ChallengesPage,
   type RewardsPage,
 } from "@/lib/challengesData";
-import { daysLeft } from "@/lib/format";
 import { getChallengeSettings, type FamilyPlan } from "@/lib/challengePlans";
 import {
   ensureWeeklyChallenges,
@@ -39,7 +35,6 @@ import {
 } from "@/lib/weeklyChallenges";
 import { toDate } from "@/lib/homeData";
 import { dataVersionStore, selectedPetStore } from "@/lib/store";
-import type { Challenge, User } from "@/types/firestore";
 
 type Section = "active" | "history";
 type Who = "everyone" | "mine";
@@ -320,71 +315,6 @@ function SegmentHalf({
   );
 }
 
-function ChallengeCard({
-  challenge,
-  usersById,
-  showSource,
-}: {
-  challenge: Challenge;
-  usersById: Record<string, User>;
-  /** Free families only get default challenges, so the tag adds nothing there. */
-  showSource: boolean;
-}) {
-  const kind = challengeKind(challenge);
-  // "Challenge" adds nothing on the Challenges tab; the daily label is shortened.
-  const label =
-    kind.label === "Challenge"
-      ? null
-      : kind.label === "Anyone can contribute"
-        ? "Shared challenge"
-        : kind.label;
-  const left = daysLeft(toDate(challenge.endDate));
-  const status = challenge.completionStatus;
-  const names = challenge.completedBy.map((r) => usersById[r.id]?.name ?? "?");
-
-  return (
-    <Pressable
-      style={[styles.card, styles.challenge]}
-      onPress={() => router.push(`/challenges/${challenge.challengeId}`)}
-      accessibilityRole="button"
-    >
-      <View style={styles.challengeTop}>
-        <ChallengeIcon challenge={challenge} />
-        <View style={styles.flex}>
-          {(label || showSource) && (
-            <View style={styles.kindRow}>
-              {label && <Text style={styles.kind}>{label.toUpperCase()}</Text>}
-              {showSource && <ChallengeSourceBadge challenge={challenge} />}
-            </View>
-          )}
-          <Text style={styles.challengeTitle}>{challenge.title}</Text>
-        </View>
-      </View>
-      <Text style={styles.muted}>
-        {challenge.progress} of {challenge.goal} {kind.unit}
-      </Text>
-      <ProgressBar
-        value={challenge.goal > 0 ? challenge.progress / challenge.goal : 0}
-      />
-      <View style={styles.challengeBottom}>
-        <View style={styles.bottomLeft}>
-          <AvatarStack names={names} />
-          <Text style={styles.muted}>
-            {status === "completed"
-              ? "Completed"
-              : status === "cancelled"
-                ? "Cancelled"
-                : status === "expired"
-                  ? "Expired"
-                  : `${left} ${left === 1 ? "day" : "days"} left`}
-          </Text>
-        </View>
-        <Text style={styles.points}>+{challenge.pointReward} Points</Text>
-      </View>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   content: { padding: 20, paddingTop: 8, gap: 20, paddingBottom: 40 },
@@ -465,27 +395,6 @@ const styles = StyleSheet.create({
   },
   whoText: { fontSize: 14, fontFamily: fonts.subheading, color: colors.text },
   list: { gap: 12 },
-  challenge: { gap: 8, paddingVertical: 12 },
-  challengeTop: { flexDirection: "row", alignItems: "center", gap: 12 },
-  kindRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  kind: {
-    fontSize: 11,
-    fontFamily: fonts.heading,
-    color: colors.textMuted,
-    letterSpacing: 0.5,
-  },
-  challengeTitle: {
-    fontSize: 16,
-    fontFamily: fonts.heading,
-    color: colors.text,
-  },
-  challengeBottom: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  bottomLeft: { flexDirection: "row", alignItems: "center", gap: 8 },
-  points: { fontSize: 14, fontFamily: fonts.heading, color: colors.primary },
   sectionRow: { flexDirection: "row", justifyContent: "space-between" },
   link: {
     fontSize: 14,

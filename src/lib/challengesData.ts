@@ -67,7 +67,9 @@ export type ChallengesPage = {
 export async function fetchChallenges(petId: string): Promise<ChallengesPage> {
   const mine = await getChallengesForPet(petId);
   const usersById = await getUsersById(
-    mine.flatMap((c) => c.completedBy.map((r) => r.id)),
+    mine.flatMap((c) =>
+      [...c.completedBy, ...c.participants].map((r) => r.id),
+    ),
   );
   return {
     active: mine

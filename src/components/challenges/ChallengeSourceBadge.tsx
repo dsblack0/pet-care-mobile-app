@@ -42,7 +42,8 @@ const LOOK: Record<
 /** Small pill showing who made a challenge: the AI, the default list or the owner. */
 export function ChallengeSourceBadge({ challenge }: { challenge: Challenge }) {
   const source = challengeSource(challenge);
-  if (!source) return null;
+  // Default challenges are the norm, so only AI-made and custom ones are tagged.
+  if (!source || source === "preset") return null;
   const look = LOOK[source];
   return (
     <View

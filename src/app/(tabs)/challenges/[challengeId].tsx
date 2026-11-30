@@ -12,10 +12,14 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import {
+  ChallengeFooter,
+  ChallengeOwner,
+  ChallengeProgress,
+} from "@/components/challenges/ChallengeCard";
 import { ChallengeIcon } from "@/components/challenges/ChallengeIcon";
 import { ChallengeSourceBadge } from "@/components/challenges/ChallengeSourceBadge";
 import { HomeHeader } from "@/components/home/HomeHeader";
-import { ProgressBar } from "@/components/home/ProgressBar";
 import { SectionHeader } from "@/components/log/SectionHeader";
 import { currentUserId } from "@/lib/auth";
 import { colors, fonts } from "@/constants/theme";
@@ -24,7 +28,6 @@ import { usePets } from "@/hooks/usePets";
 import {
   CANCEL_REASONS,
   cancelChallenge,
-  challengeKind,
   fetchChallengeDetail,
   type ChallengeDetail,
   type ContributionRow,
@@ -75,7 +78,6 @@ export default function ChallengeProgressScreen() {
   };
 
   const c = detail?.challenge;
-  const kind = c ? challengeKind(c) : null;
   const left = c ? daysLeft(toDate(c.endDate)) : 0;
   const active = c?.completionStatus === "in_progress";
 
@@ -89,38 +91,31 @@ export default function ChallengeProgressScreen() {
         compact
         showBack
       />
-      {c && kind && detail && (
+      {c && detail && (
         <ScrollView contentContainerStyle={styles.content}>
           <View style={[styles.card, styles.summary]}>
             <View style={styles.summaryTop}>
               <ChallengeIcon challenge={c} />
               <View style={styles.flex}>
-                <View style={styles.kindRow}>
-                  <Text style={styles.kind}>
-                    {kind.label.toUpperCase()} CHALLENGE
-                  </Text>
-                  <ChallengeSourceBadge challenge={c} />
-                </View>
                 <Text style={styles.title}>{c.title}</Text>
+                <View style={styles.kindRow}>
+                  <ChallengeSourceBadge challenge={c} />
+                  <ChallengeOwner
+                    challenge={c}
+                    ownerName={
+                      detail.rows.find(
+                        (r) => r.user.userId === c.participants[0]?.id,
+                      )?.user.name
+                    }
+                  />
+                </View>
               </View>
             </View>
             {!!c.description && (
               <Text style={styles.description}>{c.description}</Text>
             )}
-            <Text style={styles.muted}>
-              {c.progress} of {c.goal} {kind.unit} complete
-            </Text>
-            <ProgressBar value={c.goal > 0 ? c.progress / c.goal : 0} />
-            <View style={styles.summaryBottom}>
-              <Text style={styles.muted}>
-                {active
-                  ? `${left} ${left === 1 ? "day" : "days"} remaining`
-                  : c.completionStatus === "completed"
-                    ? "Completed"
-                    : "Cancelled"}
-              </Text>
-              <Text style={styles.reward}>Reward: +{c.pointReward} Points</Text>
-            </View>
+            <ChallengeProgress challenge={c} />
+            <ChallengeFooter challenge={c} />
           </View>
 
           <View>
@@ -267,13 +262,13 @@ const styles = StyleSheet.create({
   flex: { flex: 1, gap: 2 },
   muted: { fontSize: 13, color: colors.textMuted },
   card: {
-    borderRadius: 20,
-    borderWidth: 1.5,
+    borderRadius: 18,
+    borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
     paddingHorizontal: 16,
   },
-  summary: { paddingVertical: 16, gap: 10 },
+  summary: { paddingVertical: 16, gap: 14 },
   summaryTop: { flexDirection: "row", alignItems: "center", gap: 12 },
   kindRow: {
     flexDirection: "row",
@@ -281,20 +276,8 @@ const styles = StyleSheet.create({
     gap: 8,
     flexWrap: "wrap",
   },
-  kind: {
-    fontSize: 11,
-    fontFamily: fonts.heading,
-    color: colors.textMuted,
-    letterSpacing: 0.5,
-  },
   title: { fontSize: 22, fontFamily: fonts.heading, color: colors.text },
   description: { fontSize: 15, lineHeight: 21, color: colors.text },
-  summaryBottom: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginTop: 2,
-  },
-  reward: { fontSize: 14, fontFamily: fonts.heading, color: colors.primary },
   row: {
     flexDirection: "row",
     alignItems: "center",
