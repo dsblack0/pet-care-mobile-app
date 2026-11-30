@@ -49,7 +49,8 @@ describe('logActivity', () => {
     expect(memory.participants).toEqual([new DocumentReference('users', ALEX)]);
     expect(memory.durationMinutes).toBe(30);
     expect(memory.description).toBe('Park loop');
-    expect(memory.basePoints).toBe(20);
+    // Logs no longer earn base points; points come from challenges and the together bonus.
+    expect(memory.basePoints).toBe(0);
     expect(memory.location).toBeNull();
     expect(memory.photoPath).toBeNull();
   });
