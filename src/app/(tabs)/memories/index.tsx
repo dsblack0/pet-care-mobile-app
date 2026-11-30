@@ -1,6 +1,7 @@
+import { canCreateCollage } from "@/lib/collageReward";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { router } from "expo-router";
-import { useEffect, useState } from "react";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -41,6 +42,15 @@ export default function MemoriesScreen() {
   const [filter, setFilter] = useState<string | null>(null);
   const [ownershipFilter, setOwnershipFilter] = useState<"all" | "mine" | "tagged">("all");
   const petId = pet?.petId;
+  const [collageAccess, setCollageAccess] = useState<{petId: string; version: typeof dataVersion} | null>(null);
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    setCollageAccess(null);
+    if (petId) canCreateCollage(petId).then(ok => {
+      if (active && ok) setCollageAccess({petId, version: dataVersion});
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [petId, dataVersion]));
 
   useEffect(() => {
     if (!petId) return;
@@ -148,7 +158,7 @@ export default function MemoriesScreen() {
             </View>
           )}
 
-          {<Pressable
+          {collageAccess?.petId === petId && collageAccess?.version === dataVersion && !!petId && <Pressable
             style={styles.button}
             onPress={() => router.push("/memories/recap")}
             accessibilityRole="button"

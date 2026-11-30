@@ -1,3 +1,4 @@
+import { isCollageReward } from "@/lib/collageReward";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, type Href } from "expo-router";
 import type { ComponentProps } from "react";
@@ -27,12 +28,6 @@ const DISPLAY: Record<
     bg: colors.peach,
     fg: "#C06A1F",
     action: "Redeem",
-  },
-  reward002: {
-    icon: "images-outline",
-    bg: colors.mint,
-    fg: "#3F8A57",
-    action: "Unlocked",
   },
   reward003: {
     icon: "happy-outline",
@@ -122,7 +117,8 @@ export default function RewardsScreen() {
                 </Text>
               )}
               {page.unlocked.map((r, i) => {
-                const d = DISPLAY[r.rewardId] ?? DEFAULT_DISPLAY;
+                const collage = isCollageReward(r);
+                const d = collage ? { icon: "images-outline" as IconName, bg: colors.mint, fg: "#3F8A57", action: "Unlocked", href: undefined } : DISPLAY[r.rewardId] ?? DEFAULT_DISPLAY;
                 return (
                   <View
                     key={r.rewardId}
@@ -140,7 +136,7 @@ export default function RewardsScreen() {
                         {describe(r, page.pet.name)}
                       </Text>
                     </View>
-                    {r.rewardId === "reward002" ? <View style={[styles.action, { backgroundColor: d.bg }]}><Text style={[styles.actionText, { color: d.fg }]}>UNLOCKED</Text></View> : <Pressable
+                    <Pressable
                       style={[styles.action, { backgroundColor: d.bg }]}
                       onPress={d.href ? () => router.push(d.href!) : undefined}
                       accessibilityRole="button"
@@ -148,7 +144,7 @@ export default function RewardsScreen() {
                       <Text style={[styles.actionText, { color: d.fg }]}>
                         {d.action.toUpperCase()}
                       </Text>
-                    </Pressable>}
+                    </Pressable>
                   </View>
                 );
               })}
