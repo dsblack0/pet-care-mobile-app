@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import {
   Alert,
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -58,7 +59,7 @@ export default function ChallengeProgressScreen() {
     router.back();
   };
 
-  // First tap asks why; picking a reason cancels.
+  // Cancel opens a popup asking why; picking a reason cancels.
   const cancel = async (reason: string) => {
     if (!detail) return;
     try {
@@ -157,7 +158,7 @@ export default function ChallengeProgressScreen() {
             </Pressable>
           )}
 
-          {active && isOwner && !confirming && (
+          {active && isOwner && (
             <Pressable
               style={styles.cancel}
               onPress={() => setConfirming(true)}
@@ -167,32 +168,44 @@ export default function ChallengeProgressScreen() {
             </Pressable>
           )}
 
-          {active && isOwner && confirming && (
-            <View style={[styles.card, styles.reasons]}>
-              <Text style={styles.reasonsTitle}>
-                Why are you cancelling this challenge?
-              </Text>
-              <View style={styles.reasonChips}>
-                {CANCEL_REASONS.map((reason) => (
-                  <Pressable
-                    key={reason}
-                    style={styles.reasonChip}
-                    onPress={() => void cancel(reason)}
-                    accessibilityRole="button"
-                  >
-                    <Text style={styles.cancelText}>{reason}</Text>
-                  </Pressable>
-                ))}
+          <Modal
+            visible={confirming}
+            transparent
+            animationType="fade"
+            onRequestClose={() => setConfirming(false)}
+          >
+            <View style={styles.backdrop}>
+              <View style={styles.popup}>
+                <Text style={styles.popupTitle}>Cancel this challenge?</Text>
+                <Text style={styles.popupBody}>
+                  Pick a reason. It helps future challenges fit better.
+                </Text>
+                <View style={styles.reasonList}>
+                  {CANCEL_REASONS.map((reason, i) => (
+                    <Pressable
+                      key={reason}
+                      style={[styles.reasonRow, i > 0 && styles.reasonDivider]}
+                      onPress={() => {
+                        setConfirming(false);
+                        void cancel(reason);
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Cancel challenge: ${reason}`}
+                    >
+                      <Text style={styles.reasonText}>{reason}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+                <Pressable
+                  style={styles.keepButton}
+                  onPress={() => setConfirming(false)}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.keepText}>Keep challenge</Text>
+                </Pressable>
               </View>
-              <Pressable
-                onPress={() => setConfirming(false)}
-                accessibilityRole="button"
-                hitSlop={8}
-              >
-                <Text style={styles.keep}>Keep challenge</Text>
-              </Pressable>
             </View>
-          )}
+          </Modal>
         </ScrollView>
       )}
     </SafeAreaView>
@@ -323,22 +336,40 @@ const styles = StyleSheet.create({
   },
   editText: { fontSize: 16, fontFamily: fonts.heading, color: colors.primary },
   cancelText: { fontSize: 16, fontFamily: fonts.heading, color: "#B5442A" },
-  reasons: { gap: 14 },
-  reasonsTitle: { fontSize: 16, fontFamily: fonts.heading, color: colors.text },
-  reasonChips: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  reasonChip: {
-    paddingHorizontal: 16,
-    height: 44,
-    borderRadius: 22,
+  backdrop: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.4)",
+    justifyContent: "center",
+    padding: 24,
+  },
+  popup: {
+    borderRadius: 24,
+    backgroundColor: colors.surface,
+    padding: 20,
+    gap: 16,
+  },
+  popupTitle: { fontSize: 20, fontFamily: fonts.heading, color: colors.text },
+  popupBody: {
+    marginTop: -8,
+    fontSize: 15,
+    lineHeight: 21,
+    color: colors.textMuted,
+  },
+  reasonList: {
+    borderRadius: 16,
     borderWidth: 1.5,
-    borderColor: "#F2B8A8",
-    backgroundColor: "#FCE4DC",
+    borderColor: colors.border,
+    overflow: "hidden",
+  },
+  reasonRow: { height: 52, paddingHorizontal: 16, justifyContent: "center" },
+  reasonDivider: { borderTopWidth: 1, borderTopColor: colors.border },
+  reasonText: { fontSize: 16, fontWeight: "600", color: "#B5442A" },
+  keepButton: {
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: colors.primary,
+    alignItems: "center",
     justifyContent: "center",
   },
-  keep: {
-    fontSize: 15,
-    fontFamily: fonts.subheading,
-    color: colors.primary,
-    textAlign: "center",
-  },
+  keepText: { fontSize: 16, fontFamily: fonts.heading, color: "#FFFFFF" },
 });
