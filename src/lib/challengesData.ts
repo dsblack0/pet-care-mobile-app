@@ -59,6 +59,8 @@ export function challengeSource(
 export type ChallengesPage = {
   active: Challenge[];
   completed: Challenge[];
+  /** Completed, cancelled and expired challenges, newest first. */
+  history: Challenge[];
   usersById: Record<string, User>;
 };
 
@@ -77,6 +79,9 @@ export async function fetchChallenges(petId: string): Promise<ChallengesPage> {
         (a, b) =>
           (b.completedAt?.toMillis() ?? 0) - (a.completedAt?.toMillis() ?? 0),
       ),
+    history: mine
+      .filter((c) => c.completionStatus !== "in_progress")
+      .sort((a, b) => b.endDate.toMillis() - a.endDate.toMillis()),
     usersById,
   };
 }
