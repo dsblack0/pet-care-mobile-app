@@ -1,6 +1,6 @@
 import { DocumentReference, Timestamp, GeoPoint } from "firebase/firestore";
 
-export type WalkPoint = { latitude: number; longitude: number };
+export type WalkPoint = { latitude: number; longitude: number; breakBefore?: boolean };
 export type WalkRoute = { points: WalkPoint[]; distanceMeters: number; durationSeconds: number; startedAtMs: number };
 
 export interface Memory {

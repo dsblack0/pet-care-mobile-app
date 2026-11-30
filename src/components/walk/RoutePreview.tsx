@@ -14,15 +14,17 @@ const nativeMaps = loadMapLibre();
 import { validPoints } from '@/lib/savedWalks';
 import { colors } from '@/constants/theme';
 import type { WalkPoint } from '../../../models/memories';
-type Props={points:WalkPoint[];live?:boolean;reference?:WalkPoint[];position?:WalkPoint;locate?:boolean};
-export function RoutePreview({points,live=false,reference,position,locate=live}:Props){
+type Props={points:WalkPoint[];live?:boolean;reference?:WalkPoint[];position?:WalkPoint;locate?:boolean;heading?:number;follow?:boolean};
+export function RoutePreview({points,live=false,reference,position,locate=live,heading,follow=true}:Props){
  if (!nativeMaps) return <View style={{minHeight:120,padding:16,borderRadius:16,backgroundColor:colors.surface,justifyContent:'center',gap:8}}><Text style={{color:colors.text,fontWeight:'bold'}}>Street map unavailable in this build</Text><Text style={{color:colors.textMuted}}>Install a new Pawmily APK with native MapLibre support. You can still log a walk manually.</Text></View>;
- return <NativeRoutePreview points={points} live={live} reference={reference} position={position} locate={locate} maps={nativeMaps}/>;
+ return <NativeRoutePreview points={points} live={live} reference={reference} position={position} locate={locate} heading={heading} follow={follow} maps={nativeMaps}/>;
 }
-function NativeRoutePreview({points,live,reference,position,locate,maps}:Props & {maps:MapLibre}){
+function NativeRoutePreview({points,live,reference,position,locate,heading,follow,maps}:Props & {maps:MapLibre}){
  const {Map,Camera,GeoJSONSource,Layer}=maps;
  const camera=useRef<CameraRef>(null);
  const coords=useMemo(()=>validPoints(points).map(p=>[p.longitude,p.latitude] as [number,number]),[points]);
+ const segments=(ps:WalkPoint[]|undefined)=>{const result:[number,number][][]=[];for(const p of validPoints(ps)){if(!result.length||p.breakBefore)result.push([]);result[result.length-1].push([p.longitude,p.latitude]);}return result.filter(a=>a.length>1);};
+ const walkSegments=useMemo(()=>segments(points),[points]);const guideSegments=useMemo(()=>segments(reference),[reference]);
  const guide=useMemo(()=>validPoints(reference).map(p=>[p.longitude,p.latitude] as [number,number]),[reference]);
  const [ready,setReady]=useState(false),[failed,setFailed]=useState(false);
  const extent=guide.length?guide:coords;
@@ -51,12 +53,12 @@ function NativeRoutePreview({points,live,reference,position,locate,maps}:Props &
  const center=last??guide[0];
  const longitude=center?.[0],latitude=center?.[1];
  const padding={top:32,right:32,bottom:32,left:32};
- useEffect(()=>{if(!ready)return;if(live&&longitude!=null&&latitude!=null){camera.current?.easeTo({center:[longitude,latitude],zoom:16,duration:400});}else if(bounds){camera.current?.fitBounds(bounds,{padding,duration:0});}else if(longitude!=null&&latitude!=null){camera.current?.jumpTo({center:[longitude,latitude],zoom:16});}},[ready,live,longitude,latitude,bounds]);
+ useEffect(()=>{if(!ready)return;if(live&&follow&&longitude!=null&&latitude!=null){camera.current?.easeTo({center:[longitude,latitude],zoom:17,duration:400});}else if(bounds){camera.current?.fitBounds(bounds,{padding,duration:0});}else if(longitude!=null&&latitude!=null){camera.current?.jumpTo({center:[longitude,latitude],zoom:16});}},[ready,live,follow,longitude,latitude,bounds]);
  return <View style={{height:live?320:240,width:'100%',borderRadius:16,overflow:'hidden'}}>
  <Map style={{flex:1}} mapStyle="https://tiles.openfreemap.org/styles/liberty" logo={false} attribution onDidFinishLoadingStyle={()=>{setReady(true);setFailed(false);}} onDidFailLoadingMap={()=>setFailed(true)}>
  <Camera ref={camera} initialViewState={bounds&&!live?{bounds,padding}:{center:center??[0,0],zoom:center?16:1}}/>
- {guide.length>1&&<GeoJSONSource id="reference-route" data={{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:guide}}}><Layer id="reference-line" type="line" style={{lineColor:'#2878c8',lineWidth:6,lineOpacity:.75,lineCap:'round',lineJoin:'round'}}/></GeoJSONSource>}
- {coords.length>1&&<GeoJSONSource id="walk-line" data={{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:coords}}}><Layer type="line" id="walk-stroke" style={{lineColor:colors.primary,lineWidth:4,lineCap:'round',lineJoin:'round'}}/></GeoJSONSource>}
+ {guideSegments.length>0&&<GeoJSONSource id="reference-route" data={{type:'Feature',properties:{},geometry:{type:'MultiLineString',coordinates:guideSegments}}}><Layer id="reference-line" type="line" style={{lineColor:'#2878c8',lineWidth:6,lineOpacity:.75,lineCap:'round',lineJoin:'round'}}/></GeoJSONSource>}
+ {walkSegments.length>0&&<GeoJSONSource id="walk-line" data={{type:'Feature',properties:{},geometry:{type:'MultiLineString',coordinates:walkSegments}}}><Layer type="line" id="walk-stroke" style={{lineColor:colors.primary,lineWidth:4,lineCap:'round',lineJoin:'round'}}/></GeoJSONSource>}
  {last&&<GeoJSONSource id="walk-position" data={{type:'Feature',properties:{},geometry:{type:'Point',coordinates:last}}}><Layer type="circle" id="walk-dot" style={{circleRadius:6,circleColor:colors.primary,circleStrokeColor:'white',circleStrokeWidth:2}}/></GeoJSONSource>}
- </Map>{(failed||(!hasPoints&&locate&&!position&&status))&&<Text style={{position:'absolute',top:8,left:8,right:8,padding:8,backgroundColor:colors.surface,color:colors.text}}>{failed?'Street map failed to load. Check your internet connection.':status}</Text>}</View>;
+ </Map>{live&&follow&&heading!==undefined&&position&&<View pointerEvents="none" style={{position:"absolute",top:"50%",left:"50%",width:24,height:24,marginLeft:-12,marginTop:-12,alignItems:"center",justifyContent:"center",transform:[{rotate:`${heading}deg`}]}}><Text style={{color:colors.primary,fontSize:22,fontWeight:"bold"}}>▲</Text></View>}{(failed||(!hasPoints&&locate&&!position&&status))&&<Text style={{position:'absolute',top:8,left:8,right:8,padding:8,backgroundColor:colors.surface,color:colors.text}}>{failed?'Street map failed to load. Check your internet connection.':status}</Text>}</View>;
 }
