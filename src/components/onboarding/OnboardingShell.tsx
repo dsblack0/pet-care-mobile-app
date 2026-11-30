@@ -1,6 +1,5 @@
 // Frame for every onboarding step: back button and progress on top, a title, scrolling content,
 // and the main button pinned to the bottom.
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, type Href } from "expo-router";
 import type { ReactNode } from "react";
 import {
@@ -14,6 +13,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { BackButton } from "@/components/BackButton";
 import { ProgressBar } from "@/components/home/ProgressBar";
 import { colors, fonts } from "@/constants/theme";
 
@@ -68,15 +68,7 @@ export function OnboardingShell({
     <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
       <View style={styles.topBar}>
         {showBack ? (
-          <Pressable
-            style={styles.back}
-            onPress={goBack}
-            accessibilityRole="button"
-            accessibilityLabel="Back"
-            hitSlop={8}
-          >
-            <Ionicons name="chevron-back" size={22} color={colors.text} />
-          </Pressable>
+          <BackButton onPress={goBack} />
         ) : (
           <View style={styles.back} />
         )}
