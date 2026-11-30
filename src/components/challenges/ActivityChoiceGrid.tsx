@@ -4,14 +4,19 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { ActivityIcon } from "@/components/home/ActivityIcon";
 import { colors, fonts } from "@/constants/theme";
 
-const COPY: Record<string, { label: string; body: string }> = {
-  Feed: { label: "Feeding", body: "Meals and treats on time" },
-  Walk: { label: "Walks", body: "Getting out and moving" },
-  Train: { label: "Training", body: "Tricks, manners, recall" },
-  Play: { label: "Play", body: "Games and enrichment" },
-  Groom: { label: "Grooming", body: "Brushing, baths, nails" },
-  Medication: { label: "Medication", body: "Doses and vet routines" },
+const LABELS: Record<string, string> = {
+  Feed: "Feeding",
+  Walk: "Walks",
+  Train: "Training",
+  Play: "Play",
+  Groom: "Grooming",
+  Medication: "Medication",
 };
+
+/** Display name for a challenge activity, e.g. "Groom" -> "Grooming". */
+export function choiceLabel(type: string): string {
+  return LABELS[type] ?? type;
+}
 
 type Props = {
   options: readonly string[];
@@ -25,7 +30,6 @@ export function ActivityChoiceGrid({ options, selected, onToggle }: Props) {
     <View style={styles.grid}>
       {options.map((type) => {
         const on = selected.includes(type);
-        const copy = COPY[type] ?? { label: type, body: "" };
         return (
           <Pressable
             key={type}
@@ -34,14 +38,20 @@ export function ActivityChoiceGrid({ options, selected, onToggle }: Props) {
             accessibilityRole="checkbox"
             accessibilityState={{ checked: on }}
           >
-            <View style={styles.tileTop}>
+            <View style={!on && styles.faded}>
               <ActivityIcon activityType={type} />
-              <View style={[styles.check, on && styles.checkOn]}>
-                {on && <Ionicons name="checkmark" size={14} color="#FFFFFF" />}
-              </View>
             </View>
-            <Text style={styles.label}>{copy.label}</Text>
-            {!!copy.body && <Text style={styles.body}>{copy.body}</Text>}
+            <Text
+              style={[styles.label, on && styles.labelOn]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
+            >
+              {choiceLabel(type)}
+            </Text>
+            <View style={[styles.check, on && styles.checkOn]}>
+              {on && <Ionicons name="checkmark" size={14} color="#FFFFFF" />}
+            </View>
           </Pressable>
         );
       })}
@@ -54,24 +64,27 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     flexWrap: "wrap",
     justifyContent: "space-between",
-    rowGap: 12,
+    rowGap: 10,
   },
   tile: {
     width: "48.5%",
-    borderRadius: 20,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    borderRadius: 16,
     borderWidth: 1.5,
     borderColor: colors.border,
     backgroundColor: colors.surface,
-    padding: 14,
-    gap: 4,
+    padding: 10,
   },
-  tileOn: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
-  tileTop: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
-    marginBottom: 8,
+  // Picked tiles get a thicker border; padding shrinks to keep the size the same.
+  tileOn: {
+    borderWidth: 2.5,
+    padding: 9,
+    borderColor: colors.primary,
+    backgroundColor: colors.primarySoft,
   },
+  faded: { opacity: 0.5 },
   check: {
     width: 22,
     height: 22,
@@ -82,6 +95,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   checkOn: { backgroundColor: colors.primary, borderColor: colors.primary },
-  label: { fontSize: 16, fontFamily: fonts.subheading, color: colors.text },
-  body: { fontSize: 13, lineHeight: 18, color: colors.textMuted },
+  label: { flex: 1, fontSize: 15, fontFamily: fonts.subheading, color: colors.text },
+  labelOn: { color: colors.primary },
 });

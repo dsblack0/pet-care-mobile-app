@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { goBackToVisitedPage } from "@/lib/navigationHistory";
 
+import { BackButton } from "@/components/BackButton";
 import { PetSwitcherSheet } from "@/components/pet/PetSwitcherSheet";
 
 import { colors, fonts } from "@/constants/theme";
@@ -24,6 +25,10 @@ type Props = {
   title?: string;
   /** Show a back button, for screens opened on top of a tab. */
   showBack?: boolean;
+  /** Show the pet name with a switcher (Home and Family). Other pages show their title. */
+  switchPet?: boolean;
+  /** Show the Profile button (Home only). */
+  showProfile?: boolean;
 };
 
 /**
@@ -43,45 +48,38 @@ export function HomeHeader({
   compact,
   title,
   showBack,
+  switchPet,
+  showProfile,
 }: Props) {
   const [pickerOpen, setPickerOpen] = useState(false);
+  // Pages without the switcher show their own name as a large title.
+  const heading = switchPet ? (pet?.name ?? "") : (title ?? eyebrow ?? pet?.name ?? "");
 
   return (
     <View style={styles.bar}>
       <View style={styles.leading}>
-        {showBack && (
-          <Pressable
-            style={styles.back}
-            onPress={goBack}
-            accessibilityRole="button"
-            accessibilityLabel="Back"
-            hitSlop={8}
-          >
-            <Ionicons name="chevron-back" size={26} color={colors.text} />
-          </Pressable>
-        )}
+        {showBack && <BackButton onPress={goBack} style={styles.back} />}
         <Pressable
           style={styles.petButton}
           onPress={() => setPickerOpen(true)}
-          disabled={!!title}
+          disabled={!switchPet}
           accessibilityRole="button"
           accessibilityLabel="Switch pet"
         >
           {leading}
-          <View style={styles.shrink}>
-            {eyebrow && (
-              <Text style={styles.eyebrow} numberOfLines={1}>
-                {eyebrow}
-              </Text>
+          <View style={[styles.petNameRow, styles.shrink]}>
+            <Text
+              style={[styles.petName, styles.shrink]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.75}
+              accessibilityRole="header"
+            >
+              {heading}
+            </Text>
+            {switchPet && (
+              <Ionicons name="chevron-down" size={20} color={colors.text} />
             )}
-            <View style={styles.petNameRow}>
-              <Text style={[styles.petName, styles.shrink]} numberOfLines={1}>
-                {title ?? pet?.name ?? ""}
-              </Text>
-              {!title && (
-                <Ionicons name="chevron-down" size={20} color={colors.text} />
-              )}
-            </View>
           </View>
         </Pressable>
       </View>
@@ -114,14 +112,16 @@ export function HomeHeader({
             <Text style={styles.rewardsText}>Rewards</Text>
           </Pressable>
         )}
-        <Pressable
-          style={styles.circle}
-          onPress={() => router.push("/family/profile")}
-          accessibilityRole="button"
-          accessibilityLabel="Profile"
-        >
-          <Ionicons name="person" size={18} color={colors.primary} />
-        </Pressable>
+        {showProfile && (
+          <Pressable
+            style={styles.circle}
+            onPress={() => router.push("/family/profile")}
+            accessibilityRole="button"
+            accessibilityLabel="Profile"
+          >
+            <Ionicons name="person" size={18} color={colors.primary} />
+          </Pressable>
+        )}
       </View>
 
       <PetSwitcherSheet
@@ -150,13 +150,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginRight: 8,
   },
-  back: {
-    width: 32,
-    height: 40,
-    marginLeft: -8,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  back: { marginRight: 10 },
   shrink: { flexShrink: 1 },
   petButton: {
     flexShrink: 1,
@@ -165,8 +159,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   petNameRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  petName: { fontSize: 24, fontFamily: fonts.heading, color: colors.text },
-  eyebrow: { fontSize: 13, color: colors.textMuted, marginBottom: -2 },
+  petName: { fontSize: 28, fontFamily: fonts.heading, color: colors.text },
   actions: { flexDirection: "row", alignItems: "center", gap: 8 },
   circle: {
     width: 40,

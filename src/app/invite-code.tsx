@@ -15,6 +15,7 @@ import {
 import { useSharedValue } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { BackButton } from "@/components/BackButton";
 import { PetFace } from "@/components/pet/PetFace";
 import { colors, fonts } from "@/constants/theme";
 import { rememberInvitation } from "@/lib/pendingInvite";
@@ -61,15 +62,7 @@ export default function InviteCodeScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
       <View style={styles.topBar}>
-        <Pressable
-          style={styles.back}
-          onPress={back}
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-          hitSlop={8}
-        >
-          <Ionicons name="chevron-back" size={22} color={colors.text} />
-        </Pressable>
+        <BackButton onPress={back} />
         <Text style={styles.topTitle} accessibilityRole="header">
           Enter invite code
         </Text>
@@ -183,12 +176,7 @@ const styles = StyleSheet.create({
     paddingTop: 8,
     minHeight: 48,
   },
-  back: {
-    width: 44,
-    height: 44,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  back: { width: 40, height: 40 },
   topTitle: {
     flex: 1,
     textAlign: "center",
@@ -260,7 +248,7 @@ const styles = StyleSheet.create({
   cardLines: { flex: 1, gap: 6 },
   cardLine: { height: 6, borderRadius: 3 },
   cardLineLong: { backgroundColor: colors.surface },
-  cardLineShort: { width: "65%", backgroundColor: "#C9C2F6" },
+  cardLineShort: { width: "65%", backgroundColor: colors.sage },
   plus: {
     position: "absolute",
     right: 22,

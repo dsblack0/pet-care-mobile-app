@@ -21,7 +21,7 @@ import {
   userRef,
 } from "@/lib/db";
 import { currentUserId } from "@/lib/auth";
-import { sundayUTC, weekEnd } from "@/lib/weeklyChallenges";
+import { currentWeek, weekEnd } from "@/lib/format";
 import { toDate } from "@/lib/homeData";
 import { dataVersionStore } from "@/lib/store";
 import type {
@@ -59,13 +59,17 @@ export function challengeSource(
 export type ChallengesPage = {
   active: Challenge[];
   completed: Challenge[];
+  /** Completed, cancelled and expired challenges, newest first. */
+  history: Challenge[];
   usersById: Record<string, User>;
 };
 
 export async function fetchChallenges(petId: string): Promise<ChallengesPage> {
   const mine = await getChallengesForPet(petId);
   const usersById = await getUsersById(
-    mine.flatMap((c) => c.completedBy.map((r) => r.id)),
+    mine.flatMap((c) =>
+      [...c.completedBy, ...c.participants].map((r) => r.id),
+    ),
   );
   return {
     active: mine
@@ -77,6 +81,9 @@ export async function fetchChallenges(petId: string): Promise<ChallengesPage> {
         (a, b) =>
           (b.completedAt?.toMillis() ?? 0) - (a.completedAt?.toMillis() ?? 0),
       ),
+    history: mine
+      .filter((c) => c.completionStatus !== "in_progress")
+      .sort((a, b) => b.endDate.toMillis() - a.endDate.toMillis()),
     usersById,
   };
 }
@@ -121,10 +128,28 @@ export async function fetchChallengeDetail(
   return { challenge, rows };
 }
 
-/** Stop an active challenge. It stays in the data with completionStatus "cancelled". */
-export async function cancelChallenge(challengeId: string): Promise<void> {
+/** Choices shown when the owner cancels a challenge. The answer is passed to the AI. */
+export const CANCEL_REASONS = [
+  "Too hard",
+  "Not relevant",
+  "Pet unwell",
+  "Other reason",
+] as const;
+
+/**
+ * Owner only: stop an active challenge. It stays in the data with completionStatus
+ * "cancelled", so it still shows in history.
+ */
+export async function cancelChallenge(
+  challengeId: string,
+  reason: string | null = null,
+): Promise<void> {
+  const challenge = await getChallenge(challengeId);
+  if (!challenge) throw new Error("This challenge no longer exists.");
+  await requirePetOwner(challenge.petId.id);
   await updateDoc(doc(db, "challenges", challengeId), {
     completionStatus: "cancelled",
+    cancelReason: reason,
   });
   dataVersionStore.set(dataVersionStore.get() + 1);
 }
@@ -133,6 +158,8 @@ export type RewardsPage = {
   pet: Pet;
   level: Level | null;
   nextLevel: Level | null;
+  /** Total points at which the current level began (the previous level's goal). */
+  levelStart: number;
   unlocked: Reward[];
   /** Locked rewards, each with the level at which the pet's points will reach it. */
   upcoming: { reward: Reward; level: number }[];
@@ -164,6 +191,9 @@ export async function fetchRewards(petId: string): Promise<RewardsPage | null> {
     pet,
     level,
     nextLevel,
+    levelStart: Number(
+      levels.find((l) => l.levelNum === pet.level - 1)?.nextLevelPoints ?? 0,
+    ),
     unlocked: sorted.filter((r) => pet.totalPoints >= r.pointRequirement),
     upcoming: sorted
       .filter((r) => pet.totalPoints < r.pointRequirement)
@@ -199,7 +229,7 @@ export async function isPetOwner(petId: string, userId: string) {
 
 async function requirePetOwner(petId: string) {
   if (!(await isPetOwner(petId, currentUserId())))
-    throw new Error("Only the pet's owner can add or edit challenges.");
+    throw new Error("Only the pet's owner can add, edit or cancel challenges.");
 }
 
 /** The parts of a challenge the owner can change after it starts. */
@@ -243,13 +273,14 @@ export async function createManualChallenge(
     throw new Error("Choose how the challenge is counted.");
   if (!input.activityType) throw new Error("Choose what the challenge is for.");
   const fields = checkEdits(input);
-  const week = sundayUTC(new Date());
+  const week = currentWeek();
   const ref = await addDoc(collection(db, "challenges"), {
     petId: petRef(petId),
     ...fields,
     completedBy: [],
     completedAt: null,
     completionStatus: "in_progress",
+    createdAt: Timestamp.now(),
     startDate: Timestamp.now(),
     endDate: Timestamp.fromDate(weekEnd(week)),
     progress: 0,

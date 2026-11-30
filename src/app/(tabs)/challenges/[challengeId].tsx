@@ -1,21 +1,33 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  Alert,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import {
+  ChallengeFooter,
+  ChallengeOwner,
+  ChallengeProgress,
+} from "@/components/challenges/ChallengeCard";
 import { ChallengeIcon } from "@/components/challenges/ChallengeIcon";
 import { ChallengeSourceBadge } from "@/components/challenges/ChallengeSourceBadge";
 import { HomeHeader } from "@/components/home/HomeHeader";
-import { ProgressBar } from "@/components/home/ProgressBar";
 import { SectionHeader } from "@/components/log/SectionHeader";
 import { currentUserId } from "@/lib/auth";
 import { colors, fonts } from "@/constants/theme";
 import { useIsPetOwner } from "@/hooks/useIsPetOwner";
 import { usePets } from "@/hooks/usePets";
 import {
+  CANCEL_REASONS,
   cancelChallenge,
-  challengeKind,
   fetchChallengeDetail,
   type ChallengeDetail,
   type ContributionRow,
@@ -26,9 +38,9 @@ import { dataVersionStore, selectedPetStore } from "@/lib/store";
 
 const MEMBER_COLORS = [
   { bg: colors.primarySoft, fg: colors.primary },
-  { bg: colors.peach, fg: "#C06A1F" },
-  { bg: colors.mint, fg: "#3F8A57" },
-  { bg: colors.butter, fg: "#B07A00" },
+  { bg: colors.peach, fg: colors.peachText },
+  { bg: colors.mint, fg: colors.mintText },
+  { bg: colors.butter, fg: colors.butterText },
 ];
 
 export default function ChallengeProgressScreen() {
@@ -50,18 +62,22 @@ export default function ChallengeProgressScreen() {
     router.back();
   };
 
-  const cancel = async () => {
+  // Cancel opens a popup asking why; picking a reason cancels.
+  const cancel = async (reason: string) => {
     if (!detail) return;
-    if (!confirming) {
-      setConfirming(true);
-      return;
+    try {
+      await cancelChallenge(detail.challenge.challengeId, reason);
+      router.back();
+    } catch (e) {
+      setConfirming(false);
+      Alert.alert(
+        "Could not cancel",
+        e instanceof Error ? e.message : String(e),
+      );
     }
-    await cancelChallenge(detail.challenge.challengeId);
-    router.back();
   };
 
   const c = detail?.challenge;
-  const kind = c ? challengeKind(c) : null;
   const left = c ? daysLeft(toDate(c.endDate)) : 0;
   const active = c?.completionStatus === "in_progress";
 
@@ -75,38 +91,31 @@ export default function ChallengeProgressScreen() {
         compact
         showBack
       />
-      {c && kind && detail && (
+      {c && detail && (
         <ScrollView contentContainerStyle={styles.content}>
           <View style={[styles.card, styles.summary]}>
             <View style={styles.summaryTop}>
               <ChallengeIcon challenge={c} />
               <View style={styles.flex}>
+                <Text style={styles.title}>{c.title}</Text>
                 <View style={styles.kindRow}>
-                  <Text style={styles.kind}>
-                    {kind.label.toUpperCase()} CHALLENGE
-                  </Text>
+                  <ChallengeOwner
+                    challenge={c}
+                    ownerName={
+                      detail.rows.find(
+                        (r) => r.user.userId === c.participants[0]?.id,
+                      )?.user.name
+                    }
+                  />
                   <ChallengeSourceBadge challenge={c} />
                 </View>
-                <Text style={styles.title}>{c.title}</Text>
               </View>
             </View>
             {!!c.description && (
               <Text style={styles.description}>{c.description}</Text>
             )}
-            <Text style={styles.muted}>
-              {c.progress} of {c.goal} {kind.unit} complete
-            </Text>
-            <ProgressBar value={c.goal > 0 ? c.progress / c.goal : 0} />
-            <View style={styles.summaryBottom}>
-              <Text style={styles.muted}>
-                {active
-                  ? `${left} ${left === 1 ? "day" : "days"} remaining`
-                  : c.completionStatus === "completed"
-                    ? "Completed"
-                    : "Cancelled"}
-              </Text>
-              <Text style={styles.reward}>Reward: +{c.pointReward} Points</Text>
-            </View>
+            <ChallengeProgress challenge={c} />
+            <ChallengeFooter challenge={c} />
           </View>
 
           <View>
@@ -123,6 +132,27 @@ export default function ChallengeProgressScreen() {
               ))}
             </View>
           </View>
+
+          {active && (
+            <Pressable
+              style={styles.logButton}
+              onPress={() => {
+                const assignee = c.participants.length === 1 ? c.participants[0].id : undefined;
+                router.navigate({
+                  pathname: "/log",
+                  params: {
+                    activity: c.activityTypes[0],
+                    t: String(Date.now()),
+                    ...(assignee && assignee !== currentUserId() ? { participant: assignee } : {}),
+                  },
+                });
+              }}
+              accessibilityRole="button"
+            >
+              <Ionicons name="add" size={22} color="#FFFFFF" />
+              <Text style={styles.logButtonText}>Log for this challenge</Text>
+            </Pressable>
+          )}
 
           {active && isOwner && (
             <Pressable
@@ -144,19 +174,54 @@ export default function ChallengeProgressScreen() {
             </Pressable>
           )}
 
-          {active && (
+          {active && isOwner && (
             <Pressable
               style={styles.cancel}
-              onPress={cancel}
+              onPress={() => setConfirming(true)}
               accessibilityRole="button"
             >
-              <Text style={styles.cancelText}>
-                {confirming
-                  ? "Tap again to cancel this challenge"
-                  : "Cancel challenge"}
-              </Text>
+              <Text style={styles.cancelText}>Cancel challenge</Text>
             </Pressable>
           )}
+
+          <Modal
+            visible={confirming}
+            transparent
+            animationType="fade"
+            onRequestClose={() => setConfirming(false)}
+          >
+            <View style={styles.backdrop}>
+              <View style={styles.popup}>
+                <Text style={styles.popupTitle}>Cancel this challenge?</Text>
+                <Text style={styles.popupBody}>
+                  Pick a reason. It helps future challenges fit better.
+                </Text>
+                <View style={styles.reasonList}>
+                  {CANCEL_REASONS.map((reason, i) => (
+                    <Pressable
+                      key={reason}
+                      style={[styles.reasonRow, i > 0 && styles.reasonDivider]}
+                      onPress={() => {
+                        setConfirming(false);
+                        void cancel(reason);
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Cancel challenge: ${reason}`}
+                    >
+                      <Text style={styles.reasonText}>{reason}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+                <Pressable
+                  style={styles.keepButton}
+                  onPress={() => setConfirming(false)}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.keepText}>Keep challenge</Text>
+                </Pressable>
+              </View>
+            </View>
+          </Modal>
         </ScrollView>
       )}
     </SafeAreaView>
@@ -218,13 +283,13 @@ const styles = StyleSheet.create({
   flex: { flex: 1, gap: 2 },
   muted: { fontSize: 13, color: colors.textMuted },
   card: {
-    borderRadius: 20,
-    borderWidth: 1.5,
+    borderRadius: 18,
+    borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
     paddingHorizontal: 16,
   },
-  summary: { paddingVertical: 16, gap: 10 },
+  summary: { paddingVertical: 16, gap: 14 },
   summaryTop: { flexDirection: "row", alignItems: "center", gap: 12 },
   kindRow: {
     flexDirection: "row",
@@ -232,20 +297,8 @@ const styles = StyleSheet.create({
     gap: 8,
     flexWrap: "wrap",
   },
-  kind: {
-    fontSize: 11,
-    fontFamily: fonts.heading,
-    color: colors.textMuted,
-    letterSpacing: 0.5,
-  },
   title: { fontSize: 22, fontFamily: fonts.heading, color: colors.text },
   description: { fontSize: 15, lineHeight: 21, color: colors.text },
-  summaryBottom: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginTop: 2,
-  },
-  reward: { fontSize: 14, fontFamily: fonts.heading, color: colors.primary },
   row: {
     flexDirection: "row",
     alignItems: "center",
@@ -285,6 +338,52 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 8,
   },
+  logButton: {
+    height: 52,
+    borderRadius: 16,
+    backgroundColor: colors.primary,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
+  logButtonText: { fontSize: 16, fontFamily: fonts.heading, color: "#FFFFFF" },
   editText: { fontSize: 16, fontFamily: fonts.heading, color: colors.primary },
   cancelText: { fontSize: 16, fontFamily: fonts.heading, color: "#B5442A" },
+  backdrop: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.4)",
+    justifyContent: "center",
+    padding: 24,
+  },
+  popup: {
+    borderRadius: 24,
+    backgroundColor: colors.surface,
+    padding: 20,
+    gap: 16,
+  },
+  popupTitle: { fontSize: 20, fontFamily: fonts.heading, color: colors.text },
+  popupBody: {
+    marginTop: -8,
+    fontSize: 15,
+    lineHeight: 21,
+    color: colors.textMuted,
+  },
+  reasonList: {
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    overflow: "hidden",
+  },
+  reasonRow: { height: 52, paddingHorizontal: 16, justifyContent: "center" },
+  reasonDivider: { borderTopWidth: 1, borderTopColor: colors.border },
+  reasonText: { fontSize: 16, fontWeight: "600", color: "#B5442A" },
+  keepButton: {
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: colors.primary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  keepText: { fontSize: 16, fontFamily: fonts.heading, color: "#FFFFFF" },
 });

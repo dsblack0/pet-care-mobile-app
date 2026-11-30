@@ -2,21 +2,29 @@ import { StyleSheet, View } from "react-native";
 
 import { colors } from "@/constants/theme";
 
-export function ProgressBar({ value }: { value: number }) {
+export function ProgressBar({
+  value,
+  height = 8,
+  color = colors.primary,
+}: {
+  value: number;
+  height?: number;
+  color?: string;
+}) {
   const pct = Math.max(0, Math.min(1, value)) * 100;
   return (
-    <View style={styles.track}>
-      <View style={[styles.fill, { width: `${pct}%` }]} />
+    <View style={[styles.track, { height, borderRadius: height / 2 }]}>
+      <View
+        style={[
+          styles.fill,
+          { width: `${pct}%`, borderRadius: height / 2, backgroundColor: color },
+        ]}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  track: {
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: colors.track,
-    overflow: "hidden",
-  },
-  fill: { height: "100%", borderRadius: 4, backgroundColor: colors.primary },
+  track: { backgroundColor: colors.track, overflow: "hidden" },
+  fill: { height: "100%" },
 });

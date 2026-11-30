@@ -143,6 +143,8 @@ function toChallenge(id: string, d: DocumentData): Challenge {
     activityTypes: d.activityTypes ?? [],
     pointReward: num(d.pointReward),
     generatedBy: d.generatedBy,
+    generationWeek: d.generationWeek,
+    cancelReason: d.cancelReason ?? null,
   };
 }
 

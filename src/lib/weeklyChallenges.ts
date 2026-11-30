@@ -21,7 +21,9 @@ import {
   petRef,
   userRef,
 } from "@/lib/db";
+import { currentWeek, weekEnd, weekStart } from "@/lib/format";
 import { dataVersionStore } from "@/lib/store";
+import { activitiesFor, presetTemplates, speciesKey } from "@/constants/species";
 import type {
   GenerationInput,
   Category,
@@ -36,20 +38,28 @@ const categories: Record<string, Category> = {
   Groom: "grooming",
   Medication: "medication",
 };
-export function sundayUTC(now: Date) {
-  const d = new Date(
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
-  );
-  d.setUTCDate(d.getUTCDate() - d.getUTCDay());
-  return d.toISOString().slice(0, 10);
-}
-export function weekEnd(start: string) {
-  return new Date(Date.parse(start + "T00:00:00.000Z") + 7 * 86400000 - 1);
-}
 function stateRef(petId: string) {
   return doc(db, "pets", petId, "challengeWeeks", "current");
 }
 const statusError = "Feature not available on Android";
+/** Each Plus week has this many default challenges; the AI writes the rest. */
+const DEFAULTS_PER_WEEK = 2;
+
+/** The species' default challenges this family can do with its saved preferences. */
+function availableDefaults(
+  pet: { species: string; name: string },
+  pref: Awaited<ReturnType<typeof fetchChallengePreferences>>,
+  members: string[],
+) {
+  const enabled = pref.saved?.activityTypes?.length
+    ? pref.saved.activityTypes
+    : ["Feed", "Walk", "Train", "Play", "Groom"];
+  return presetTemplates(pet.species, pet.name).filter(
+    (t) =>
+      enabled.includes(t.activity) &&
+      (pref.saved?.participantsByActivity?.[t.activity] ?? members).length,
+  );
+}
 export async function regenerateFamilyChallenges(
   petId: string,
   manual = true,
@@ -60,7 +70,7 @@ export async function regenerateFamilyChallenges(
     throw new Error("Switch this family to Pawmily Plus first.");
   const pet = await getPet(petId);
   if (!pet) throw new Error("Pet not found");
-  const week = sundayUTC(new Date());
+  const week = currentWeek();
   const state = stateRef(petId);
   // A lease prevents two devices from generating the same week concurrently.
   // Stale leases can be retried after five minutes.
@@ -100,7 +110,9 @@ export async function regenerateFamilyChallenges(
     const preferences = Object.entries(categories).map(
       ([activity, category]) => ({
         category,
-        enabled: enabled.includes(activity),
+        enabled:
+          enabled.includes(activity) &&
+          activitiesFor(pet.species).includes(activity),
         memberIds: (
           pref.saved?.participantsByActivity?.[activity] ??
           pref.saved?.userIds ??
@@ -108,6 +120,19 @@ export async function regenerateFamilyChallenges(
         ).filter((id) => members.includes(id)),
       }),
     );
+    // This week's suggested challenges. Ones someone has started are kept;
+    // only untouched ones are replaced, and the new set fills the remaining slots.
+    const thisWeek = existing.filter(
+      (c) =>
+        c.completionStatus === "in_progress" &&
+        c.generatedBy !== "manual" &&
+        c.startDate.toDate() <= weekEnd(week),
+    );
+    const started = thisWeek.filter((c) => c.progress > 0);
+    const replaceable = thisWeek.filter((c) => c.progress <= 0);
+    const slots = Math.max(0, settings.weeklyCount - started.length);
+    const aiCount = Math.max(0, slots - DEFAULTS_PER_WEEK);
+    const defaultCount = slots - aiCount;
     const history = existing
       .filter((c) => c.completionStatus !== "in_progress")
       .sort((a, b) => a.startDate.toMillis() - b.startDate.toMillis())
@@ -115,13 +140,16 @@ export async function regenerateFamilyChallenges(
     const input: GenerationInput = {
       petId,
       petName: pet.name,
-      petSpecies: pet.species.toLowerCase() === "cat" ? "cat" : "dog",
+      petSpecies:
+        speciesKey(pet.species) === "other"
+          ? undefined
+          : (speciesKey(pet.species) as "dog" | "cat" | "rabbit"),
       petBreed: pet.breed ?? undefined,
       petAgeYears: pet.age,
       petRestrictions: settings.restrictions,
       weekStart: week,
       preferences,
-      weeklyCount: settings.weeklyCount,
+      weeklyCount: aiCount,
       verifiedMedicationPlan: settings.verifiedMedicationPlan,
       recentChallengeTitles: existing.slice(-20).map((c) => c.title),
       recentChallenges: history.map((c) => ({
@@ -138,30 +166,40 @@ export async function regenerateFamilyChallenges(
           : "unique_activities") as GoalType,
         goal: c.goal,
         progress: c.progress,
+        reason: c.cancelReason ?? undefined,
       })),
     };
     // Native module is only imported on iOS, never in Android's module graph at runtime.
     const { generateApple } = await import("@/lib/appleChallengeEngine");
-    const result = await generateApple(input);
-    if (result.challenges.length !== settings.weeklyCount)
+    const aiChallenges = aiCount ? (await generateApple(input)).challenges : [];
+    if (aiChallenges.length !== aiCount)
       throw new Error(
-        `Generated ${result.challenges.length} of ${settings.weeklyCount} challenges; nothing was saved.`,
+        `Generated ${aiChallenges.length} of ${aiCount} AI challenges; nothing was saved.`,
       );
+    // Fill the rest with default challenges for activities the AI and kept challenges didn't use.
+    const aiActivities = new Set(
+      [...aiChallenges, ...started].flatMap((c) => c.activityTypes),
+    );
+    const defaults = availableDefaults(pet, pref, members).filter(
+      (t) => !aiActivities.has(t.activity),
+    );
+    if (defaultCount > 0 && !defaults.length)
+      throw new Error(
+        "Turn on more challenge activities in Preferences so default challenges don't repeat AI ones.",
+      );
+    const chosenDefaults = Array.from(
+      { length: defaultCount },
+      (_, i) => defaults[i % defaults.length],
+    );
     // Persist as the app's existing Firestore schema, with DocumentReferences and Timestamps.
     const batch = writeBatch(db);
-    const start = Timestamp.fromDate(new Date(week + "T00:00:00.000Z"));
+    const start = Timestamp.fromDate(weekStart(week));
     const end = Timestamp.fromDate(weekEnd(week));
-    const oldCurrent = existing.filter(
-      (c) =>
-        c.completionStatus === "in_progress" &&
-        c.generatedBy !== "manual" &&
-        c.startDate.toDate() <= weekEnd(week),
-    );
-    for (const c of oldCurrent)
+    for (const c of replaceable)
       batch.update(doc(db, "challenges", c.challengeId), {
         completionStatus: "cancelled",
       });
-    for (const c of result.challenges) {
+    for (const c of aiChallenges) {
       const challengeRef = doc(collection(db, "challenges"));
       batch.set(challengeRef, {
         petId: petRef(petId),
@@ -171,6 +209,7 @@ export async function regenerateFamilyChallenges(
         title: c.title,
         description: "",
         completionStatus: "in_progress",
+        createdAt: Timestamp.now(),
         startDate: start,
         endDate: end,
         progress: 0,
@@ -180,6 +219,32 @@ export async function regenerateFamilyChallenges(
         jointActivity: c.jointActivity,
         pointReward: c.pointReward,
         generatedBy: "apple-foundation-models",
+        generationWeek: week,
+      });
+    }
+    for (const t of chosenDefaults) {
+      batch.set(doc(collection(db, "challenges")), {
+        petId: petRef(petId),
+        participants: (
+          pref.saved?.participantsByActivity?.[t.activity] ?? members
+        )
+          .filter((id) => members.includes(id))
+          .map(userRef),
+        completedBy: [],
+        completedAt: null,
+        title: t.title,
+        description: "",
+        completionStatus: "in_progress",
+        createdAt: Timestamp.now(),
+        startDate: start,
+        endDate: end,
+        progress: 0,
+        goal: t.goal,
+        goalType: t.goalType,
+        activityTypes: [t.activity],
+        jointActivity: false,
+        pointReward: 100,
+        generatedBy: "free-preset",
         generationWeek: week,
       });
     }
@@ -220,73 +285,92 @@ export async function regenerateFamilyChallenges(
     throw error;
   }
 }
-export async function refreshWeeklyChallenges(petId: string) {
-  if (Platform.OS !== "ios") return;
-  const settings = await getChallengeSettings(petId);
-  if (settings.plan === "plus") await regenerateFamilyChallenges(petId, false);
+/** Mark unfinished challenges whose end date has passed as expired. */
+export async function expireFinishedChallenges(petId: string): Promise<void> {
+  const now = Date.now();
+  const finished = (await getChallengesForPet(petId)).filter(
+    (c) =>
+      c.completionStatus === "in_progress" && c.endDate.toMillis() < now,
+  );
+  if (!finished.length) return;
+  const batch = writeBatch(db);
+  for (const c of finished)
+    batch.update(doc(db, "challenges", c.challengeId), {
+      completionStatus: "expired",
+    });
+  await batch.commit();
+  dataVersionStore.set(dataVersionStore.get() + 1);
 }
 
-/** Deterministic preset challenges for the Free demo plan. */
+/**
+ * Run when the Challenges tab opens. Expires last week's challenges, then makes
+ * this week's set if there isn't one yet: AI on Plus where the Apple model
+ * works, species presets everywhere else or when AI generation fails.
+ */
+export async function ensureWeeklyChallenges(petId: string): Promise<void> {
+  await expireFinishedChallenges(petId);
+  const week = currentWeek();
+  const hasSet = (await getChallengesForPet(petId)).some(
+    (c) =>
+      c.generationWeek === week &&
+      c.generatedBy !== "manual" &&
+      c.completionStatus !== "cancelled",
+  );
+  if (hasSet) return;
+
+  const settings = await getChallengeSettings(petId);
+  if (settings.plan === "plus" && Platform.OS === "ios") {
+    try {
+      await regenerateFamilyChallenges(petId, false);
+      return;
+    } catch (e) {
+      console.warn("AI challenges failed; using presets:", e);
+    }
+  }
+
+  // Same lease as AI generation, so two phones don't both make presets.
+  const state = stateRef(petId);
+  const nonce = `${Date.now()}_${Math.random().toString(36).slice(2)}`;
+  const claimed = await runTransaction(db, async (tx) => {
+    const d = (await tx.get(state)).data() ?? {};
+    if (d.week === week && d.status === "complete") return false;
+    if (
+      d.status === "generating" &&
+      typeof d.leaseUntil === "number" &&
+      d.leaseUntil > Date.now()
+    )
+      return false;
+    tx.set(
+      state,
+      { week, status: "generating", nonce, leaseUntil: Date.now() + 300000 },
+      { merge: true },
+    );
+    return true;
+  });
+  if (!claimed) return;
+  try {
+    await createFreePresetChallenges(petId);
+    await setDoc(
+      state,
+      { week, status: "complete", nonce, leaseUntil: 0 },
+      { merge: true },
+    );
+  } catch (e) {
+    await setDoc(state, { status: "failed", leaseUntil: 0 }, { merge: true });
+    throw e;
+  }
+}
+
+/** Species preset challenges: the Free plan, and the fallback when AI can't run. */
 export async function createFreePresetChallenges(petId: string): Promise<void> {
   const settings = await getChallengeSettings(petId);
-  if (settings.plan !== "free") return;
   const pet = await getPet(petId);
   if (!pet) throw new Error("Pet not found");
   const pref = await fetchChallengePreferences(petId);
   const members = (await getUserPetsForPet(petId)).map(
     (link) => link.userId.id,
   );
-  const enabled = pref.saved?.activityTypes?.length
-    ? pref.saved.activityTypes
-    : ["Feed", "Walk", "Train", "Play", "Groom"];
-  const templates = [
-    {
-      activity: "Feed",
-      title: `Log ${pet.name}'s meals on 3 days`,
-      goalType: "daily",
-      goal: 3,
-    },
-    {
-      activity: "Walk",
-      title: `Take ${pet.name} for 3 walks`,
-      goalType: "unique_activities",
-      goal: 3,
-    },
-    {
-      activity: "Play",
-      title: `Play with ${pet.name} for 30 minutes`,
-      goalType: "duration",
-      goal: 30,
-    },
-    {
-      activity: "Train",
-      title: `Practice 2 training sessions with ${pet.name}`,
-      goalType: "unique_activities",
-      goal: 2,
-    },
-    {
-      activity: "Groom",
-      title: `Complete 2 grooming sessions for ${pet.name}`,
-      goalType: "unique_activities",
-      goal: 2,
-    },
-    {
-      activity: "Feed",
-      title: `Feed ${pet.name} on 5 different days`,
-      goalType: "daily",
-      goal: 5,
-    },
-    {
-      activity: "Play",
-      title: `Enjoy 3 play sessions with ${pet.name}`,
-      goalType: "unique_activities",
-      goal: 3,
-    },
-  ].filter(
-    (t) =>
-      enabled.includes(t.activity) &&
-      (pref.saved?.participantsByActivity?.[t.activity] ?? members).length,
-  );
+  const templates = availableDefaults(pet, pref, members);
   if (!templates.length)
     throw new Error(
       "Choose at least one eligible challenge activity in Preferences.",
@@ -304,8 +388,8 @@ export async function createFreePresetChallenges(petId: string): Promise<void> {
       completionStatus: "cancelled",
     });
   }
-  const week = sundayUTC(new Date());
-  const start = Timestamp.fromDate(new Date(week + "T00:00:00.000Z"));
+  const week = currentWeek();
+  const start = Timestamp.fromDate(weekStart(week));
   const end = Timestamp.fromDate(weekEnd(week));
   for (const t of chosen) {
     batch.set(doc(collection(db, "challenges")), {
@@ -320,6 +404,7 @@ export async function createFreePresetChallenges(petId: string): Promise<void> {
       title: t.title,
       description: "",
       completionStatus: "in_progress",
+      createdAt: Timestamp.now(),
       startDate: start,
       endDate: end,
       progress: 0,

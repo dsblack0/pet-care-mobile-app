@@ -59,9 +59,11 @@ export default function OnboardingLayout() {
   }
 
   // Signed-out users must not resume a protected onboarding step after a
-  // reload. Keep Welcome, Sign in and Create account available.
-  const publicPaths = ["/welcome", "/sign-in", "/create-account"];
-  if (session === "signedOut" && !publicPaths.includes(pathname)) {
+  // reload. Only check this group's own steps: this layout stays mounted under
+  // screens outside it (like /invite-code), and redirecting there would bounce
+  // the user back to Welcome.
+  const protectedPaths = ["/about-you", "/start", "/pet", "/invite-family", "/focus", "/pace", "/care-notes", "/plan"];
+  if (session === "signedOut" && protectedPaths.includes(pathname)) {
     return <Redirect href="/welcome" />;
   }
 

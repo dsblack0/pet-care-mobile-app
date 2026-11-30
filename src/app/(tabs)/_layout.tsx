@@ -3,8 +3,9 @@ import { Redirect, Tabs, router, usePathname } from "expo-router";
 
 import { useEffect, useState, type ComponentProps } from "react";
 import { StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { colors } from "@/constants/theme";
+import { colors, fonts } from "@/constants/theme";
 import { sessionStore } from "@/lib/auth";
 import { pendingInvitation } from "@/lib/pendingInvite";
 import { recordVisitedPage } from "@/lib/navigationHistory";
@@ -24,7 +25,7 @@ function TabIcon({
   return (
     <Ionicons
       name={focused ? filled : outline}
-      size={24}
+      size={26}
       color={focused ? colors.primary : colors.textMuted}
     />
   );
@@ -63,6 +64,7 @@ function OnboardingRedirect() {
 export default function TabLayout() {
   const session = sessionStore.useValue();
   const pathname = usePathname();
+  const insets = useSafeAreaInsets();
   useEffect(() => {
     if (session === "ready") recordVisitedPage(pathname);
   }, [pathname, session]);
@@ -75,6 +77,8 @@ export default function TabLayout() {
   // route replacement for all three tabs avoids competing navigation actions.
   const overviewTabListeners = (overview: "/(tabs)/challenges" | "/(tabs)/memories" | "/(tabs)/family") => ({
     tabPress: (event: { preventDefault: () => void }) => {
+      // Already on this tab's main screen: do nothing, so it doesn't reopen.
+      if (pathname === overview.replace("/(tabs)", "")) return;
       event.preventDefault();
       router.replace(overview);
     },
@@ -87,8 +91,22 @@ export default function TabLayout() {
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textMuted,
         tabBarStyle: {
-          backgroundColor: colors.background,
+          height: 76 + insets.bottom,
+          paddingTop: 8,
+          paddingBottom: insets.bottom + 6,
+          backgroundColor: colors.surface,
+          borderTopWidth: StyleSheet.hairlineWidth,
           borderTopColor: colors.border,
+          shadowColor: "#000000",
+          shadowOpacity: 0.06,
+          shadowRadius: 12,
+          shadowOffset: { width: 0, height: -4 },
+          elevation: 8,
+        },
+        tabBarLabelStyle: {
+          fontSize: 12,
+          fontFamily: fonts.subheading,
+          marginTop: 6,
         },
       }}
     >
@@ -109,9 +127,15 @@ export default function TabLayout() {
         name="log"
         options={{
           title: "Log",
+          tabBarLabelStyle: {
+            fontSize: 12,
+            fontFamily: fonts.heading,
+            marginTop: 6,
+            color: colors.primary,
+          },
           tabBarIcon: () => (
             <View style={styles.logButton}>
-              <Ionicons name="add" size={24} color="#FFFFFF" />
+              <Ionicons name="add" size={32} color="#FFFFFF" />
             </View>
           ),
         }}
@@ -139,12 +163,21 @@ export default function TabLayout() {
 }
 
 const styles = StyleSheet.create({
+  // Raised above the bar with a white ring so it reads as the main action.
   logButton: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 58,
+    height: 58,
+    borderRadius: 29,
+    marginTop: -26,
+    borderWidth: 4,
+    borderColor: colors.surface,
     backgroundColor: colors.primary,
     alignItems: "center",
     justifyContent: "center",
+    shadowColor: colors.primary,
+    shadowOpacity: 0.35,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 6,
   },
 });
