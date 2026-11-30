@@ -23,10 +23,21 @@ export function goBackToVisitedPage(fallback: string = "/") {
   const previous = visited[visited.length - 1];
   if (previous && previous !== current) {
     returningTo = previous;
-    router.navigate(previous as Parameters<typeof router.navigate>[0]);
+    // Within one tab the previous page is still underneath in its stack, so pop it
+    // (slides right). navigate() would push a new copy on top (slides left).
+    if (current && sameTab(current, previous) && router.canGoBack()) {
+      router.back();
+    } else {
+      router.navigate(previous as Parameters<typeof router.navigate>[0]);
+    }
     return;
   }
   if (current) visited.push(current);
   if (router.canGoBack()) router.back();
   else router.navigate(fallback as Parameters<typeof router.navigate>[0]);
+}
+
+/** "/challenges/abc" and "/challenges" are both in the Challenges tab. */
+function sameTab(a: string, b: string) {
+  return a.split("/")[1] === b.split("/")[1];
 }
