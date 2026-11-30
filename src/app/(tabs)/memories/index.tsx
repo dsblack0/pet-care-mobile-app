@@ -148,15 +148,14 @@ export default function MemoriesScreen() {
             </View>
           )}
 
-          <Pressable
-            style={[styles.button, page.thisMonth.length === 0 && styles.buttonDisabled]}
+          {<Pressable
+            style={styles.button}
             onPress={() => router.push("/memories/recap")}
-            disabled={page.thisMonth.length === 0}
             accessibilityRole="button"
           >
             <Ionicons name="grid-outline" size={20} color="#FFFFFF" />
-            <Text style={styles.buttonText}>Generate Memory Collage / Story</Text>
-          </Pressable>
+            <Text style={styles.buttonText}>Create collage</Text>
+          </Pressable>}
 
           <View>
             <SectionHeader title="Shared family gallery" hint="Newest first" />

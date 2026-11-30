@@ -32,8 +32,7 @@ const DISPLAY: Record<
     icon: "images-outline",
     bg: colors.mint,
     fg: "#3F8A57",
-    action: "Create",
-    href: "/memories/recap",
+    action: "Unlocked",
   },
   reward003: {
     icon: "happy-outline",
@@ -141,7 +140,7 @@ export default function RewardsScreen() {
                         {describe(r, page.pet.name)}
                       </Text>
                     </View>
-                    <Pressable
+                    {r.rewardId === "reward002" ? <View style={[styles.action, { backgroundColor: d.bg }]}><Text style={[styles.actionText, { color: d.fg }]}>UNLOCKED</Text></View> : <Pressable
                       style={[styles.action, { backgroundColor: d.bg }]}
                       onPress={d.href ? () => router.push(d.href!) : undefined}
                       accessibilityRole="button"
@@ -149,7 +148,7 @@ export default function RewardsScreen() {
                       <Text style={[styles.actionText, { color: d.fg }]}>
                         {d.action.toUpperCase()}
                       </Text>
-                    </Pressable>
+                    </Pressable>}
                   </View>
                 );
               })}
