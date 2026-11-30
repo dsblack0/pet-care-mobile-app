@@ -165,6 +165,7 @@ export default function ChallengesScreen() {
                 items={[
                   {
                     label: "Challenge preferences",
+                    icon: "settings-outline",
                     onPress: () => router.push("/challenges/preferences"),
                   },
                   ...(familyPlan === "plus"
@@ -173,6 +174,7 @@ export default function ChallengesScreen() {
                           label: generating
                             ? "Generating challenges…"
                             : "Regenerate challenges",
+                          icon: "sparkles-outline" as const,
                           onPress: () => void regenerate(),
                         },
                       ]
@@ -388,6 +390,7 @@ const styles = StyleSheet.create({
   halfTextOn: { color: colors.text },
   whoButton: {
     height: 40,
+    borderRadius: 10,
     paddingHorizontal: 8,
     flexDirection: "row",
     alignItems: "center",

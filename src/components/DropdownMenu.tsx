@@ -1,5 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ComponentProps, type ReactNode } from "react";
 import {
   Modal,
   Pressable,
@@ -11,10 +11,11 @@ import {
   type ViewStyle,
 } from "react-native";
 
-import { colors, fonts } from "@/constants/theme";
+import { colors } from "@/constants/theme";
 
 export type DropdownItem = {
   label: string;
+  icon?: ComponentProps<typeof Ionicons>["name"];
   onPress: () => void;
   /** Shows a checkmark, for menus that pick one option. */
   selected?: boolean;
@@ -56,7 +57,7 @@ export function DropdownMenu({
     <>
       <Pressable
         ref={trigger}
-        style={style}
+        style={[style, !!anchor && styles.triggerOpen]}
         onPress={open}
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel}
@@ -85,10 +86,13 @@ export function DropdownMenu({
                 : { left: anchor.x },
             ]}
           >
-            {items.map((item, i) => (
+            {items.map((item) => (
               <Pressable
                 key={item.label}
-                style={[styles.item, i > 0 && styles.divider]}
+                style={({ pressed }) => [
+                  styles.item,
+                  pressed && styles.triggerOpen,
+                ]}
                 onPress={() => {
                   close();
                   item.onPress();
@@ -96,6 +100,9 @@ export function DropdownMenu({
                 accessibilityRole="menuitem"
                 accessibilityState={{ selected: !!item.selected }}
               >
+                {item.icon && (
+                  <Ionicons name={item.icon} size={19} color={colors.text} />
+                )}
                 <Text style={styles.text}>{item.label}</Text>
                 {item.selected && (
                   <Ionicons name="checkmark" size={18} color={colors.primary} />
@@ -110,28 +117,25 @@ export function DropdownMenu({
 }
 
 const styles = StyleSheet.create({
+  triggerOpen: { backgroundColor: colors.track },
   menu: {
     position: "absolute",
-    minWidth: 200,
-    borderRadius: 14,
+    minWidth: 220,
+    paddingVertical: 4,
+    borderRadius: 12,
     backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
     shadowColor: "#000000",
     shadowOpacity: 0.12,
-    shadowRadius: 16,
+    shadowRadius: 18,
     shadowOffset: { width: 0, height: 6 },
-    elevation: 6,
-    overflow: "hidden",
+    elevation: 8,
   },
   item: {
-    minHeight: 48,
-    paddingHorizontal: 16,
+    height: 44,
+    paddingHorizontal: 14,
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
     gap: 12,
   },
-  divider: { borderTopWidth: 1, borderTopColor: colors.border },
-  text: { fontSize: 16, fontFamily: fonts.subheading, color: colors.text },
+  text: { flex: 1, fontSize: 15, fontWeight: "500", color: colors.text },
 });
