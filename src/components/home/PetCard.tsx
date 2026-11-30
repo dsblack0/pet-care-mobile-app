@@ -1,9 +1,10 @@
-import { StyleSheet, Text, View } from "react-native";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { SharedValue } from "react-native-reanimated";
 
 import { getFaceSpec } from "@/components/pet/faceSpecs";
 import { PetFace } from "@/components/pet/PetFace";
-import { colors } from "@/constants/theme";
+import { colors, fonts } from "@/constants/theme";
 import type { PetMood } from "@/lib/care";
 import type { Pet } from "@/types/firestore";
 
@@ -16,12 +17,21 @@ type Props = {
   mood: PetMood;
   /** What the pet "says" under its face. */
   line: string;
+  /** Optional button in the bubble, e.g. "Play with me". */
+  action?: { label: string; onPress: () => void };
   scrollY: SharedValue<number>;
   atBottom: SharedValue<number>;
 };
 
-// The pet hero: face on a soft halo with a speech bubble. Level lives in LevelRewardCard.
-export function PetCard({ pet, mood, line, scrollY, atBottom }: Props) {
+// The pet hero: face on a soft halo with a speech bubble.
+export function PetCard({
+  pet,
+  mood,
+  line,
+  action,
+  scrollY,
+  atBottom,
+}: Props) {
   const { halo } = getFaceSpec(pet.species);
 
   return (
@@ -39,6 +49,17 @@ export function PetCard({ pet, mood, line, scrollY, atBottom }: Props) {
       <View style={styles.bubble}>
         <View style={styles.bubbleTail} />
         <Text style={styles.bubbleText}>{line}</Text>
+        {action && (
+          <Pressable
+            style={styles.action}
+            onPress={action.onPress}
+            accessibilityRole="button"
+            hitSlop={8}
+          >
+            <Text style={styles.actionText}>{action.label}</Text>
+            <Ionicons name="arrow-forward" size={16} color={colors.primary} />
+          </Pressable>
+        )}
       </View>
     </View>
   );
@@ -81,4 +102,12 @@ const styles = StyleSheet.create({
     color: colors.text,
     textAlign: "center",
   },
+  action: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 4,
+    marginTop: 6,
+  },
+  actionText: { fontSize: 15, fontFamily: fonts.heading, color: colors.primary },
 });

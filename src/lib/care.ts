@@ -70,15 +70,6 @@ export function getMood(rows: CareRow[]): PetMood {
 }
 
 // What the pet "says" under its face, in its own voice.
-const DID_FOR_ME: Record<string, string> = {
-  Feed: "fed me",
-  Walk: "took me for a walk",
-  Medication: "gave me my medicine",
-  Play: "played with me",
-  Groom: "brushed me",
-  Train: "practiced tricks with me",
-};
-
 const MY_THING: Record<string, string> = {
   Feed: "my food",
   Walk: "my walk",
@@ -91,57 +82,74 @@ const MY_THING: Record<string, string> = {
 /** What else the pet can talk about besides today's care. */
 export type PetLineContext = {
   memories: Memory[]; // newest first
-  usersById: Record<string, User>;
   /** Goal minus progress of the week's challenge, if one is in progress. */
   challengeRemaining?: number;
+  /** The activity that week's challenge counts. */
+  challengeActivity?: string;
   /** Points until the next reward, if there is one. */
   pointsToReward?: number;
+  /** True the first time Home is opened after the pet levels up. */
+  leveledUp?: boolean;
   now?: Date;
+};
+
+/** What the pet says, and optionally an activity it asks for (opens Log with it picked). */
+export type PetLine = {
+  text: string;
+  action?: { label: string; activity?: string };
 };
 
 /** Within this many points of a reward, the pet says it's almost here. */
 const NEAR_REWARD_POINTS = 50;
 
-export function getPetLine(rows: CareRow[], ctx?: PetLineContext): string {
-  const done = [...rows].reverse().find((r) => r.status === "Done");
+/** The bubble's button, in the pet's voice. */
+const ASK_FOR: Record<string, string> = {
+  Feed: "Feed me",
+  Walk: "Take me for a walk",
+  Medication: "Give me my medicine",
+  Play: "Play with me",
+  Groom: "Brush me",
+  Train: "Practice tricks with me",
+};
+
+const ask = (activity: string) => ({
+  label: ASK_FOR[activity] ?? "Spend time with me",
+  activity,
+});
+
+export function getPetLine(rows: CareRow[], ctx: PetLineContext): PetLine {
+  const now = ctx.now ?? new Date();
   const open = rows.find((r) => r.status === "Open");
-  const next = rows.find((r) => r.status === "Later");
 
-  const didForMe = (r: CareRow) =>
-    `${r.doneBy} ${DID_FOR_ME[r.schedule.activityType] ?? `did my ${r.schedule.activityType.toLowerCase()}`}`;
-  const myThing = (r: CareRow) =>
-    MY_THING[r.schedule.activityType] ?? r.schedule.activityType.toLowerCase();
+  // A level-up is shown once, right after it happens.
+  if (ctx.leveledUp) return { text: "Look how much we've grown!" };
 
-  // Care that's due comes first, since it matters most.
-  if (open && done)
-    return `${didForMe(done)}, but I'm still waiting on ${myThing(open)}...`;
-  if (open) return `I'm still waiting on ${myThing(open)}...`;
+  // Care that's overdue comes next, since it matters most.
+  if (open)
+    return {
+      text: `I'm still waiting on ${MY_THING[open.schedule.activityType] ?? open.schedule.activityType.toLowerCase()}...`,
+      action: ask(open.schedule.activityType),
+    };
 
   // Then the family's progress: a goal or reward that's nearly reached.
-  if (ctx?.challengeRemaining === 1)
-    return "We're so close to finishing our goal!";
+  if (ctx.challengeRemaining === 1)
+    return {
+      text: "One more activity. We can do it!",
+      action: ctx.challengeActivity ? ask(ctx.challengeActivity) : undefined,
+    };
   if (
-    ctx?.pointsToReward !== undefined &&
+    ctx.pointsToReward !== undefined &&
     ctx.pointsToReward > 0 &&
     ctx.pointsToReward <= NEAR_REWARD_POINTS
   )
-    return "Our next reward is almost here!";
-
-  if (done && next) return `${didForMe(done)}! Next up: ${myThing(next)}.`;
-  if (done) return `${didForMe(done)}. Best day ever!`;
+    return {
+      text: "We're almost at our next reward!",
+      action: { label: "Spend time with me" },
+    };
 
   // Anything logged today, scheduled or not.
-  const today = ctx?.memories.find((m) =>
-    isSameDay(toDate(m.occurredAt), ctx.now ?? new Date()),
-  );
-  if (today) {
-    const who = ctx?.usersById[today.createdBy.id]?.name ?? "Someone";
-    const what =
-      DID_FOR_ME[today.activityType] ??
-      `did my ${today.activityType.toLowerCase()}`;
-    return `${who} ${what} today! Best day ever!`;
-  }
+  if (ctx.memories.some((m) => isSameDay(toDate(m.occurredAt), now)))
+    return { text: "I had so much fun today!" };
 
-  if (next) return `Can't wait for ${myThing(next)}!`;
-  return "Let's play together today!";
+  return { text: "I'd love some playtime!", action: ask("Play") };
 }
