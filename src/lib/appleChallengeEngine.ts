@@ -257,7 +257,7 @@ function unpack(raw: unknown): ModelChallenge {
   const title = asString(result.title);
   const category = asString(result.category);
   const goalType = asString(result.goalType);
-  const goal = asInteger(result.goal);
+  let goal = asInteger(result.goal);
   const jointActivity = asBoolean(result.jointActivity);
 
   if (!title || title.length > 100) {
@@ -278,6 +278,12 @@ function unpack(raw: unknown): ModelChallenge {
 
   if (jointActivity === null) {
     throw new Error("Invalid jointActivity");
+  }
+
+  // The model sometimes writes "every day this week" with a goal of 1.
+  // A daily challenge that says every day means all 7 days.
+  if (goalType === "daily" && /\b(every|each) (single )?day\b/i.test(title)) {
+    goal = 7;
   }
 
   return {

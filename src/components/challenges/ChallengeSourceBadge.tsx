@@ -24,8 +24,8 @@ const LOOK: Record<
     fg: colors.primary,
   },
   preset: {
-    label: "Preset",
-    a11y: "Preset challenge",
+    label: "Default",
+    a11y: "Default challenge",
     icon: "list",
     bg: colors.track,
     fg: colors.textMuted,
@@ -39,7 +39,7 @@ const LOOK: Record<
   },
 };
 
-/** Small pill showing who made a challenge: the AI, the preset list or the owner. */
+/** Small pill showing who made a challenge: the AI, the default list or the owner. */
 export function ChallengeSourceBadge({ challenge }: { challenge: Challenge }) {
   const source = challengeSource(challenge);
   if (!source) return null;
