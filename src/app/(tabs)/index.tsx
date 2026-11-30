@@ -1,4 +1,5 @@
-import { useEffect } from "react";
+import { router } from "expo-router";
+import { useEffect, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import Animated, {
   interpolate,
@@ -11,17 +12,29 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { LogFeedbackBanner } from "@/components/challenges/LogFeedbackBanner";
 import { HomeHeader } from "@/components/home/HomeHeader";
+import { LevelRewardCard } from "@/components/home/LevelRewardCard";
 import { HALO_SIZE, PetCard } from "@/components/home/PetCard";
-import { RecentCard } from "@/components/home/RecentCard";
-import { TodayCard } from "@/components/home/TodayCard";
+import {
+  TodayMomentsCard,
+  UpcomingCareCard,
+} from "@/components/home/TodayCard";
 import { WeeklyChallengeCard } from "@/components/home/WeeklyChallengeCard";
 import { PetFace } from "@/components/pet/PetFace";
 import { colors, fonts } from "@/constants/theme";
 import { currentUserId } from "@/lib/auth";
 import { useHomeData } from "@/hooks/useHomeData";
 import { getCareRows, getMood, getPetLine } from "@/lib/care";
+import { checkLevelUp } from "@/lib/levelSeen";
 
 const BOTTOM_SLOP = 24;
+
+/** "Good morning, Vaish!" using the first word of the user's name. */
+function greetingFor(name: string | undefined, now = new Date()) {
+  const hour = now.getHours();
+  const part = hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening";
+  const first = name?.trim().split(/\s+/)[0];
+  return first ? `Good ${part}, ${first}!` : `Good ${part}!`;
+}
 
 export default function HomeScreen() {
   const { user, pets, pet, data, loading, error, selectPet } =
@@ -30,6 +43,23 @@ export default function HomeScreen() {
   const scrollY = useSharedValue(0);
   const atBottom = useSharedValue(0);
   const heroBottom = useSharedValue(400);
+
+  // Whether the pet leveled up since this phone last showed Home for it.
+  const petId = pet?.petId;
+  const petLevel = pet?.level;
+  const [levelUp, setLevelUp] = useState<{ petId: string; up: boolean } | null>(
+    null,
+  );
+  useEffect(() => {
+    if (!petId || petLevel === undefined) return;
+    let cancelled = false;
+    void checkLevelUp(petId, petLevel).then((up) => {
+      if (!cancelled) setLevelUp({ petId, up });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [petId, petLevel]);
 
   // The scroll view remounts after a pet switch, so start the face from the top again.
   useEffect(() => {
@@ -61,6 +91,33 @@ export default function HomeScreen() {
     ? getCareRows(data.schedules, data.memories, data.usersById)
     : [];
   const mood = getMood(careRows);
+  const petLine =
+    pet && data
+      ? getPetLine(careRows, {
+          memories: data.memories,
+          challengeRemaining: data.challenge
+            ? data.challenge.goal - data.challenge.progress
+            : undefined,
+          challengeActivity: data.challenge?.activityTypes[0],
+          pointsToReward: data.nextReward
+            ? data.nextReward.pointRequirement - pet.totalPoints
+            : undefined,
+          leveledUp: levelUp?.petId === pet.petId && levelUp.up,
+        })
+      : null;
+  // The bubble's button opens Log with the activity the pet asked for.
+  const petAction = petLine?.action
+    ? {
+        label: petLine.action.label,
+        onPress: () =>
+          router.navigate({
+            pathname: "/log",
+            params: petLine.action?.activity
+              ? { activity: petLine.action.activity, t: String(Date.now()) }
+              : {},
+          }),
+      }
+    : undefined;
 
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
@@ -68,6 +125,8 @@ export default function HomeScreen() {
         pet={pet}
         pets={pets}
         onSelectPet={selectPet}
+        switchPet
+        showProfile
         leading={
           pet && (
             <Animated.View style={miniFaceStyle}>
@@ -103,7 +162,9 @@ export default function HomeScreen() {
           onScroll={onScroll}
           scrollEventThrottle={16}
         >
-          {user && <Text style={styles.greeting}>Hi {user.name}!</Text>}
+          {user && (
+            <Text style={styles.greeting}>{greetingFor(user.name)}</Text>
+          )}
 
           {pet && data && (
             <>
@@ -115,29 +176,28 @@ export default function HomeScreen() {
               >
                 <PetCard
                   pet={pet}
-                  level={data.level}
                   mood={mood}
-                  line={getPetLine(careRows)}
+                  line={petLine?.text ?? ""}
+                  action={petAction}
                   scrollY={scrollY}
                   atBottom={atBottom}
                 />
               </View>
+              <LevelRewardCard
+                pet={pet}
+                level={data.level}
+                levelStart={data.levelStart}
+                nextReward={data.nextReward}
+              />
               {data.challenge && (
-                <WeeklyChallengeCard
-                  challenge={data.challenge}
-                  usersById={data.usersById}
-                />
+                <WeeklyChallengeCard challenge={data.challenge} />
               )}
-              <TodayCard
+              <UpcomingCareCard
                 schedules={data.schedules}
                 memories={data.memories}
                 usersById={data.usersById}
               />
-              <RecentCard
-                petName={pet.name}
-                memories={data.memories}
-                usersById={data.usersById}
-              />
+              <TodayMomentsCard pet={pet} memories={data.memories} />
             </>
           )}
         </Animated.ScrollView>
@@ -151,11 +211,7 @@ const styles = StyleSheet.create({
   banner: { paddingHorizontal: 20 },
   scroll: { flex: 1, backgroundColor: colors.background },
   content: { padding: 20, paddingTop: 8, gap: 26, paddingBottom: 40 },
-  greeting: {
-    fontSize: 18,
-    fontFamily: fonts.subheading,
-    color: colors.textMuted,
-  },
+  greeting: { fontSize: 22, fontFamily: fonts.heading, color: colors.text },
   center: {
     flex: 1,
     alignItems: "center",

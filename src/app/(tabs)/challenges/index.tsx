@@ -143,7 +143,15 @@ export default function ChallengesScreen() {
                 </Text>
               )}
             </View>
-            {next > 0 && <ProgressBar value={pet.totalPoints / next} />}
+            {/* Progress within the current level, not from zero points. */}
+            {next > (xp?.levelStart ?? 0) && (
+              <ProgressBar
+                value={
+                  (pet.totalPoints - (xp?.levelStart ?? 0)) /
+                  (next - (xp?.levelStart ?? 0))
+                }
+              />
+            )}
           </View>
 
           <View style={styles.manage}>

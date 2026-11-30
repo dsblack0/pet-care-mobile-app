@@ -6,6 +6,7 @@ import {
   getLevels,
   getMemoriesForPet,
   getPet,
+  getRewards,
   getSchedulesForPet,
   getUser,
   getUserPetsForUser,
@@ -17,6 +18,7 @@ import type {
   Level,
   Memory,
   Pet,
+  Reward,
   User,
 } from "@/types/firestore";
 
@@ -45,6 +47,10 @@ export async function fetchPetsForUser(userId: string): Promise<Pet[]> {
 
 export type PetHomeData = {
   level: Level | null;
+  /** Total points at which the current level began (the previous level's goal). */
+  levelStart: number;
+  /** The cheapest reward the pet hasn't unlocked yet. */
+  nextReward: Reward | null;
   photoUrl: string | null;
   challenge: Challenge | null;
   schedules: CareSchedule[];
@@ -53,13 +59,21 @@ export type PetHomeData = {
 };
 
 export async function fetchPetHome(pet: Pet): Promise<PetHomeData> {
-  const [levels, challenges, schedules, memories] = await Promise.all([
+  const [levels, challenges, schedules, memories, rewards] = await Promise.all([
     getLevels(),
     getChallengesForPet(pet.petId),
     getSchedulesForPet(pet.petId),
     getMemoriesForPet(pet.petId),
+    getRewards(),
   ]);
   const level = levels.find((l) => l.levelNum === pet.level) ?? null;
+  const levelStart = Number(
+    levels.find((l) => l.levelNum === pet.level - 1)?.nextLevelPoints ?? 0,
+  );
+  const nextReward =
+    [...rewards]
+      .sort((a, b) => a.pointRequirement - b.pointRequirement)
+      .find((r) => r.pointRequirement > pet.totalPoints) ?? null;
 
   const challenge =
     challenges
@@ -77,7 +91,16 @@ export async function fetchPetHome(pet: Pet): Promise<PetHomeData> {
   ]);
 
   // petPhotoPath is a Storage path; screens resolve it with useImageUrl when they show it.
-  return { level, photoUrl: null, challenge, schedules, memories, usersById };
+  return {
+    level,
+    levelStart,
+    nextReward,
+    photoUrl: null,
+    challenge,
+    schedules,
+    memories,
+    usersById,
+  };
 }
 
 export async function fetchLevels(): Promise<Level[]> {

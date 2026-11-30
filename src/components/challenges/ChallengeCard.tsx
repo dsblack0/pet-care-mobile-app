@@ -10,9 +10,9 @@ import { daysLeft } from "@/lib/format";
 import { toDate } from "@/lib/homeData";
 import type { Challenge, User } from "@/types/firestore";
 
-/** Ending soon and completed get their own colors; purple stays for progress. */
+/** Ending soon and completed get their own colors; green stays for progress. */
 const AMBER = "#A85A14";
-const GREEN = "#2E7D4F";
+
 
 /** What one unit of progress is, e.g. "0 / 30 minutes". */
 export function unitFor(c: Pick<Challenge, "goal" | "goalType">): string {
@@ -63,7 +63,8 @@ export function ChallengeProgress({ challenge }: { challenge: Challenge }) {
   const done = challenge.completionStatus === "completed";
   const ratio = challenge.goal > 0 ? challenge.progress / challenge.goal : 0;
   const pct = Math.min(100, Math.round(ratio * 100));
-  const accent = done ? GREEN : colors.primary;
+  // Honey when done; sage while in progress.
+  const accent = done ? colors.honey : colors.sage;
   const remaining = challenge.goal - challenge.progress;
   const showHint = challenge.completionStatus === "in_progress" && remaining > 0;
   return (
@@ -73,7 +74,7 @@ export function ChallengeProgress({ challenge }: { challenge: Challenge }) {
           {challenge.progress} / {challenge.goal} {unitFor(challenge)}
           {showHint && <Text style={styles.hint}> · {remaining} to go</Text>}
         </Text>
-        <Text style={[styles.pct, done && { color: GREEN }]}>{pct}%</Text>
+        <Text style={[styles.pct, done && { color: colors.doneText }]}>{pct}%</Text>
       </View>
       <ProgressBar value={ratio} height={6} color={accent} />
     </View>
@@ -94,7 +95,7 @@ export function ChallengeFooter({ challenge }: { challenge: Challenge }) {
       : status === "expired"
         ? "Expired"
         : `${left} ${left === 1 ? "day" : "days"} left`;
-  const timeColor = done ? GREEN : endingSoon ? AMBER : colors.textMuted;
+  const timeColor = done ? colors.doneText : endingSoon ? AMBER : colors.textMuted;
   return (
     <View style={styles.bottom}>
       <View style={styles.metaItem}>

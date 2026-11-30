@@ -30,19 +30,18 @@ function subtitleFor(m: Memory, usersById: Record<string, User>): string {
 }
 
 type Props = {
-  petName: string;
   memories: Memory[];
   usersById: Record<string, User>;
 };
 
-export function RecentCard({ petName, memories, usersById }: Props) {
+export function RecentCard({ memories, usersById }: Props) {
   const { pets } = usePets();
   const items = memories.slice(0, MAX_ITEMS);
 
   return (
     <View style={styles.section}>
       <View style={styles.headerRow}>
-        <Text style={styles.heading}>Recent with {petName}</Text>
+        <Text style={styles.heading}>Family activity</Text>
         <Link href="/memories" style={styles.seeAll}>
           See all
         </Link>

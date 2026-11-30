@@ -248,7 +248,7 @@ const styles = StyleSheet.create({
   cardLines: { flex: 1, gap: 6 },
   cardLine: { height: 6, borderRadius: 3 },
   cardLineLong: { backgroundColor: colors.surface },
-  cardLineShort: { width: "65%", backgroundColor: "#C9C2F6" },
+  cardLineShort: { width: "65%", backgroundColor: colors.sage },
   plus: {
     position: "absolute",
     right: 22,

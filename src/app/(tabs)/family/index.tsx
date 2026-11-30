@@ -40,9 +40,9 @@ type IconName = ComponentProps<typeof Ionicons>["name"];
 // One color per family member, in list order.
 const MEMBER_COLORS = [
   { bg: colors.primarySoft, fg: colors.primary },
-  { bg: colors.peach, fg: "#C06A1F" },
-  { bg: colors.mint, fg: "#3F8A57" },
-  { bg: colors.butter, fg: "#B07A00" },
+  { bg: colors.peach, fg: colors.peachText },
+  { bg: colors.mint, fg: colors.mintText },
+  { bg: colors.butter, fg: colors.butterText },
 ];
 
 export default function FamilyScreen() {
@@ -129,8 +129,8 @@ export default function FamilyScreen() {
         pet={pet}
         pets={pets}
         onSelectPet={selectPet}
-        eyebrow="Family"
         compact
+        switchPet
       />
       {pet && week && (
         <ScrollView contentContainerStyle={styles.content}>

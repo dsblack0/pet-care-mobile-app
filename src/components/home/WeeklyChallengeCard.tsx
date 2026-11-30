@@ -1,96 +1,147 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { Link, router } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { router } from "expo-router";
 
-import { ChallengeSourceBadge } from "@/components/challenges/ChallengeSourceBadge";
+import { unitFor } from "@/components/challenges/ChallengeCard";
 import { ProgressBar } from "@/components/home/ProgressBar";
 import { colors, fonts } from "@/constants/theme";
 import { toDate } from "@/lib/homeData";
-import { daysLeft, initial } from "@/lib/format";
-import type { Challenge, User } from "@/types/firestore";
+import { daysLeft } from "@/lib/format";
+import type { Challenge } from "@/types/firestore";
 
-type Props = { challenge: Challenge; usersById: Record<string, User> };
+/** Goals this small get one segment per step; bigger ones get a plain bar. */
+const MAX_SEGMENTS = 7;
+const TRACK = "rgba(122, 84, 24, 0.14)";
 
-export function WeeklyChallengeCard({ challenge, usersById }: Props) {
+type Props = { challenge: Challenge };
+
+export function WeeklyChallengeCard({ challenge }: Props) {
   const { progress, goal, pointReward } = challenge;
   const left = daysLeft(toDate(challenge.endDate));
-  const remaining = Math.max(0, goal - progress);
-  const activity = (challenge.activityTypes[0] ?? "activity").toLowerCase();
+  const shared = challenge.participants.length > 1;
 
-  const progressLabel =
-    challenge.goalType === "unique_participants"
-      ? `${progress}/${goal} family members`
-      : `${progress}/${goal} done`;
-
-  const unlockLabel =
-    remaining === 0
-      ? `Completed · +${pointReward} Pts`
-      : `${remaining === 1 ? "One" : remaining} more family ${activity}${remaining === 1 ? "" : "s"} unlock${remaining === 1 ? "s" : ""} +${pointReward} Pts`;
+  const open = () =>
+    router.push({
+      pathname: "/challenges/[challengeId]",
+      params: { challengeId: challenge.challengeId },
+    });
+  const contribute = () =>
+    router.navigate({
+      pathname: "/log",
+      params: {
+        activity: challenge.activityTypes[0],
+        t: String(Date.now()),
+      },
+    });
 
   return (
-    <View style={styles.outer}>
-      <Text style={styles.heading}>Weekly family Challenge</Text>
-      <Pressable style={styles.inner} onPress={() => router.push({ pathname: "/challenges/[challengeId]", params: { challengeId: challenge.challengeId } })} accessibilityRole="button">
-        <ChallengeSourceBadge challenge={challenge} />
-        <Text style={styles.title}>{challenge.title}</Text>
-        <Text style={styles.meta}>
-          {progressLabel} · {left} {left === 1 ? "day" : "days"} left
-        </Text>
-        <ProgressBar value={goal > 0 ? progress / goal : 0} />
-        <View style={styles.footer}>
-          {challenge.completedBy.map((ref) => (
-            <View key={ref.id} style={styles.avatar}>
-              <Text style={styles.avatarText}>
-                {initial(usersById[ref.id]?.name ?? "?")}
-              </Text>
-            </View>
-          ))}
-          <Text style={styles.unlock} numberOfLines={2}>
-            {unlockLabel}
-          </Text>
+    <View style={styles.section}>
+      <View style={styles.headingRow}>
+        <Text style={styles.heading}>This week&apos;s family goal</Text>
+        <Link href="/challenges" style={styles.viewAll}>
+          View all
+        </Link>
+      </View>
+      <Pressable style={styles.card} onPress={open} accessibilityRole="button">
+        {shared && (
+          <View style={styles.tag}>
+            <Ionicons name="people-outline" size={16} color={colors.butterText} />
+            <Text style={styles.tagText}>Better together</Text>
+          </View>
+        )}
+        <View style={styles.titleRow}>
+          <View style={styles.titleText}>
+            <Text style={styles.title}>{challenge.title}</Text>
+            <Text style={styles.meta}>
+              {progress} of {goal} {unitFor(challenge)} · {left}{" "}
+              {left === 1 ? "day" : "days"} left
+            </Text>
+          </View>
+          <View style={styles.pointsPill}>
+            <Text style={styles.points}>+{pointReward}</Text>
+            <Text style={styles.pointsUnit}>pts</Text>
+          </View>
         </View>
+        {goal > 0 && goal <= MAX_SEGMENTS ? (
+          <View style={styles.segments}>
+            {Array.from({ length: goal }, (_, i) => (
+              <View
+                key={i}
+                style={[styles.segment, i < progress && styles.segmentOn]}
+              />
+            ))}
+          </View>
+        ) : (
+          <ProgressBar
+            value={goal > 0 ? progress / goal : 0}
+            height={6}
+            color={colors.butterText}
+          />
+        )}
+        <Pressable
+          style={styles.contribute}
+          onPress={contribute}
+          accessibilityRole="button"
+          accessibilityLabel={`Contribute to ${challenge.title}`}
+        >
+          <Ionicons name="add" size={18} color={colors.primary} />
+          <Text style={styles.contributeText}>Contribute to goal</Text>
+        </Pressable>
       </Pressable>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  outer: {
-    backgroundColor: colors.challengeOuter,
-    borderRadius: 24,
-    padding: 16,
-    paddingTop: 14,
-    gap: 10,
+  section: { gap: 10 },
+  headingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
   },
-  heading: {
-    fontSize: 18,
-    fontFamily: fonts.heading,
-    color: colors.text,
+  heading: { fontSize: 22, fontFamily: fonts.heading, color: colors.text },
+  viewAll: { fontSize: 16, color: colors.text },
+  // Honey card: the goal pays out points, and honey marks rewards.
+  card: {
+    gap: 9,
     paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderRadius: 18,
+    backgroundColor: colors.butter,
   },
-  inner: {
-    backgroundColor: colors.surface,
-    borderRadius: 16,
-    padding: 16,
-    gap: 10,
+  tag: { flexDirection: "row", alignItems: "center", gap: 6 },
+  tagText: {
+    fontSize: 13,
+    fontFamily: fonts.subheading,
+    color: colors.butterText,
   },
-  title: {
-    fontSize: 20,
-    fontFamily: fonts.heading,
-    color: colors.text,
-    lineHeight: 26,
-  },
+  titleRow: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
+  titleText: { flex: 1, gap: 4 },
+  title: { fontSize: 17, lineHeight: 23, fontFamily: fonts.heading, color: colors.text },
   meta: { fontSize: 14, color: colors.textMuted },
-  footer: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 2 },
-  avatar: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: colors.primarySoft,
-    borderWidth: 1,
-    borderColor: colors.border,
+  // The reward, set apart on the right like a badge.
+  pointsPill: {
+    alignItems: "center",
+    minWidth: 54,
+    paddingVertical: 6,
+    paddingHorizontal: 8,
+    borderRadius: 14,
+    backgroundColor: colors.surface,
+  },
+  points: { fontSize: 16, fontFamily: fonts.heading, color: colors.butterText },
+  pointsUnit: { fontSize: 11, color: colors.butterText },
+  segments: { flexDirection: "row", gap: 8 },
+  segment: { flex: 1, height: 6, borderRadius: 3, backgroundColor: TRACK },
+  segmentOn: { backgroundColor: colors.butterText },
+  contribute: {
+    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
+    gap: 6,
+    height: 40,
+    marginTop: 4,
+    borderRadius: 12,
+    backgroundColor: colors.surface,
   },
-  avatarText: { fontSize: 13, fontWeight: "600", color: colors.text },
-  unlock: { flex: 1, fontSize: 14, color: colors.textMuted, marginLeft: 4 },
+  contributeText: { fontSize: 15, fontFamily: fonts.subheading, color: colors.primary },
 });
