@@ -144,6 +144,7 @@ export async function regenerateFamilyChallenges(
           : "unique_activities") as GoalType,
         goal: c.goal,
         progress: c.progress,
+        reason: c.cancelReason ?? undefined,
       })),
     };
     // Native module is only imported on iOS, never in Android's module graph at runtime.
@@ -226,16 +227,85 @@ export async function regenerateFamilyChallenges(
     throw error;
   }
 }
-export async function refreshWeeklyChallenges(petId: string) {
-  if (Platform.OS !== "ios") return;
-  const settings = await getChallengeSettings(petId);
-  if (settings.plan === "plus") await regenerateFamilyChallenges(petId, false);
+/** Mark unfinished challenges whose end date has passed as expired. */
+export async function expireFinishedChallenges(petId: string): Promise<void> {
+  const now = Date.now();
+  const finished = (await getChallengesForPet(petId)).filter(
+    (c) =>
+      c.completionStatus === "in_progress" && c.endDate.toMillis() < now,
+  );
+  if (!finished.length) return;
+  const batch = writeBatch(db);
+  for (const c of finished)
+    batch.update(doc(db, "challenges", c.challengeId), {
+      completionStatus: "expired",
+    });
+  await batch.commit();
+  dataVersionStore.set(dataVersionStore.get() + 1);
 }
 
-/** Deterministic preset challenges for the Free demo plan. */
+/**
+ * Run when the Challenges tab opens. Expires last week's challenges, then makes
+ * this week's set if there isn't one yet: AI on Plus where the Apple model
+ * works, species presets everywhere else or when AI generation fails.
+ */
+export async function ensureWeeklyChallenges(petId: string): Promise<void> {
+  await expireFinishedChallenges(petId);
+  const week = sundayUTC(new Date());
+  const hasSet = (await getChallengesForPet(petId)).some(
+    (c) =>
+      c.generationWeek === week &&
+      c.generatedBy !== "manual" &&
+      c.completionStatus !== "cancelled",
+  );
+  if (hasSet) return;
+
+  const settings = await getChallengeSettings(petId);
+  if (settings.plan === "plus" && Platform.OS === "ios") {
+    try {
+      await regenerateFamilyChallenges(petId, false);
+      return;
+    } catch (e) {
+      console.warn("AI challenges failed; using presets:", e);
+    }
+  }
+
+  // Same lease as AI generation, so two phones don't both make presets.
+  const state = stateRef(petId);
+  const nonce = `${Date.now()}_${Math.random().toString(36).slice(2)}`;
+  const claimed = await runTransaction(db, async (tx) => {
+    const d = (await tx.get(state)).data() ?? {};
+    if (d.week === week && d.status === "complete") return false;
+    if (
+      d.status === "generating" &&
+      typeof d.leaseUntil === "number" &&
+      d.leaseUntil > Date.now()
+    )
+      return false;
+    tx.set(
+      state,
+      { week, status: "generating", nonce, leaseUntil: Date.now() + 300000 },
+      { merge: true },
+    );
+    return true;
+  });
+  if (!claimed) return;
+  try {
+    await createFreePresetChallenges(petId);
+    await setDoc(
+      state,
+      { week, status: "complete", nonce, leaseUntil: 0 },
+      { merge: true },
+    );
+  } catch (e) {
+    await setDoc(state, { status: "failed", leaseUntil: 0 }, { merge: true });
+    throw e;
+  }
+}
+
+/** Species preset challenges: the Free plan, and the fallback when AI can't run. */
 export async function createFreePresetChallenges(petId: string): Promise<void> {
   const settings = await getChallengeSettings(petId);
-  if (settings.plan !== "free") return;
   const pet = await getPet(petId);
   if (!pet) throw new Error("Pet not found");
   const pref = await fetchChallengePreferences(petId);

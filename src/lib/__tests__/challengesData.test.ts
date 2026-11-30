@@ -267,6 +267,12 @@ describe("cancelChallenge", () => {
     });
   });
 
+  it("saves why the owner cancelled", async () => {
+    await cancelChallenge("c1", "Too hard");
+
+    expect(__get("challenges", "c1")?.cancelReason).toBe("Too hard");
+  });
+
   it("refuses family members who are not the owner", async () => {
     signedInAs("emma");
 

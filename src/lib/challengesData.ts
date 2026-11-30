@@ -121,16 +121,28 @@ export async function fetchChallengeDetail(
   return { challenge, rows };
 }
 
+/** Choices shown when the owner cancels a challenge. The answer is passed to the AI. */
+export const CANCEL_REASONS = [
+  "Too hard",
+  "Not relevant",
+  "Pet unwell",
+  "Other reason",
+] as const;
+
 /**
  * Owner only: stop an active challenge. It stays in the data with completionStatus
  * "cancelled", so it still shows in history.
  */
-export async function cancelChallenge(challengeId: string): Promise<void> {
+export async function cancelChallenge(
+  challengeId: string,
+  reason: string | null = null,
+): Promise<void> {
   const challenge = await getChallenge(challengeId);
   if (!challenge) throw new Error("This challenge no longer exists.");
   await requirePetOwner(challenge.petId.id);
   await updateDoc(doc(db, "challenges", challengeId), {
     completionStatus: "cancelled",
+    cancelReason: reason,
   });
   dataVersionStore.set(dataVersionStore.get() + 1);
 }

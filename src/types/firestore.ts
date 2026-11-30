@@ -34,4 +34,8 @@ export type Challenge = {
   pointReward: number;
   /** Who made it: "apple-foundation-models" (AI, Plus plan) or "free-preset". Missing on older challenges. */
   generatedBy?: string;
+  /** Week (Sunday, YYYY-MM-DD) a generated set belongs to. Missing on older challenges. */
+  generationWeek?: string;
+  /** Why the owner cancelled it. Missing on older challenges. */
+  cancelReason?: string | null;
 };

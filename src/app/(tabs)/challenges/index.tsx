@@ -33,8 +33,8 @@ import {
 import { daysLeft } from "@/lib/format";
 import { getChallengeSettings, type FamilyPlan } from "@/lib/challengePlans";
 import {
+  ensureWeeklyChallenges,
   regenerateFamilyChallenges,
-  refreshWeeklyChallenges,
 } from "@/lib/weeklyChallenges";
 import { toDate } from "@/lib/homeData";
 import { dataVersionStore, selectedPetStore } from "@/lib/store";
@@ -72,8 +72,7 @@ export default function ChallengesScreen() {
       try {
         const settings = await getChallengeSettings(petId);
         if (live) setFamilyPlan(settings.plan);
-        if (settings.plan === "plus" && Platform.OS === "ios")
-          await refreshWeeklyChallenges(petId);
+        await ensureWeeklyChallenges(petId);
       } catch (e) {
         console.warn("Weekly challenges:", e);
       }

@@ -21,6 +21,7 @@ import { colors, fonts } from "@/constants/theme";
 import { useIsPetOwner } from "@/hooks/useIsPetOwner";
 import { usePets } from "@/hooks/usePets";
 import {
+  CANCEL_REASONS,
   cancelChallenge,
   challengeKind,
   fetchChallengeDetail,
@@ -57,14 +58,11 @@ export default function ChallengeProgressScreen() {
     router.back();
   };
 
-  const cancel = async () => {
+  // First tap asks why; picking a reason cancels.
+  const cancel = async (reason: string) => {
     if (!detail) return;
-    if (!confirming) {
-      setConfirming(true);
-      return;
-    }
     try {
-      await cancelChallenge(detail.challenge.challengeId);
+      await cancelChallenge(detail.challenge.challengeId, reason);
       router.back();
     } catch (e) {
       setConfirming(false);
@@ -159,18 +157,41 @@ export default function ChallengeProgressScreen() {
             </Pressable>
           )}
 
-          {active && isOwner && (
+          {active && isOwner && !confirming && (
             <Pressable
               style={styles.cancel}
-              onPress={cancel}
+              onPress={() => setConfirming(true)}
               accessibilityRole="button"
             >
-              <Text style={styles.cancelText}>
-                {confirming
-                  ? "Tap again to cancel this challenge"
-                  : "Cancel challenge"}
-              </Text>
+              <Text style={styles.cancelText}>Cancel challenge</Text>
             </Pressable>
+          )}
+
+          {active && isOwner && confirming && (
+            <View style={[styles.card, styles.reasons]}>
+              <Text style={styles.reasonsTitle}>
+                Why are you cancelling this challenge?
+              </Text>
+              <View style={styles.reasonChips}>
+                {CANCEL_REASONS.map((reason) => (
+                  <Pressable
+                    key={reason}
+                    style={styles.reasonChip}
+                    onPress={() => void cancel(reason)}
+                    accessibilityRole="button"
+                  >
+                    <Text style={styles.cancelText}>{reason}</Text>
+                  </Pressable>
+                ))}
+              </View>
+              <Pressable
+                onPress={() => setConfirming(false)}
+                accessibilityRole="button"
+                hitSlop={8}
+              >
+                <Text style={styles.keep}>Keep challenge</Text>
+              </Pressable>
+            </View>
           )}
         </ScrollView>
       )}
@@ -302,4 +323,22 @@ const styles = StyleSheet.create({
   },
   editText: { fontSize: 16, fontFamily: fonts.heading, color: colors.primary },
   cancelText: { fontSize: 16, fontFamily: fonts.heading, color: "#B5442A" },
+  reasons: { gap: 14 },
+  reasonsTitle: { fontSize: 16, fontFamily: fonts.heading, color: colors.text },
+  reasonChips: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
+  reasonChip: {
+    paddingHorizontal: 16,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 1.5,
+    borderColor: "#F2B8A8",
+    backgroundColor: "#FCE4DC",
+    justifyContent: "center",
+  },
+  keep: {
+    fontSize: 15,
+    fontFamily: fonts.subheading,
+    color: colors.primary,
+    textAlign: "center",
+  },
 });
