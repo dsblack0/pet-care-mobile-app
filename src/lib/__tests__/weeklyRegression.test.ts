@@ -1,0 +1,14 @@
+import { beforeEach, expect, it, jest } from '@jest/globals';
+import { Platform } from 'react-native';
+import { ensureWeeklyChallenges, regenerateFamilyChallenges, createFreePresetChallenges } from '@/lib/weeklyChallenges';
+import { currentWeek } from '@/lib/format';
+import { __all, __get, __seed, DocumentReference, Timestamp } from '../../../test/fakeFirestore';
+jest.mock('react-native',()=>({Platform:{OS:'ios'}}));
+const petRef=new DocumentReference('pets','p');
+beforeEach(()=>{(Platform as {OS:string}).OS='ios';__seed('pets','p',{name:'Milo',species:'Dog'});__seed('users','u',{name:'Alex'});__seed('userPets','link',{petId:petRef,userId:new DocumentReference('users','u')});__seed('pets/p/settings','challenges',{plan:'plus',weeklyCount:2});});
+it('returns already-generated for an automatic Plus request with a completed lease',async()=>{__seed('pets/p/challengeWeeks','current',{week:currentWeek(),status:'complete'});expect(await regenerateFamilyChallenges('p',false)).toBe('already-generated');});
+it('returns busy for a manual Plus request with an active lease',async()=>{__seed('pets/p/challengeWeeks','current',{status:'generating',leaseUntil:Date.now()+60000});expect(await regenerateFamilyChallenges('p')).toBe('busy');});
+it('rejects missing pets on Plus before invoking native generation',async()=>{__seed('pets/missing/settings','challenges',{plan:'plus'});await expect(regenerateFamilyChallenges('missing')).rejects.toThrow('Pet not found');});
+it('uses presets on Android for Plus and honors configured count',async()=>{(Platform as {OS:string}).OS='android';await ensureWeeklyChallenges('p');expect(__all('challenges')).toHaveLength(2);});
+it('reclaims an expired lease on Android',async()=>{(Platform as {OS:string}).OS='android';__seed('pets/p/challengeWeeks','current',{status:'generating',leaseUntil:Date.now()-1000});await ensureWeeklyChallenges('p');expect(__get('pets/p/challengeWeeks','current')).toMatchObject({status:'complete',leaseUntil:0});});
+it('honors activity preferences and preserves manual challenges',async()=>{__seed('challengePreferences','pref',{petId:petRef,activityTypes:['Feed'],userIds:[new DocumentReference('users','u')],participantsByActivity:{Feed:['u','outsider']}});__seed('challenges','manual',{petId:petRef,generatedBy:'manual',completionStatus:'in_progress',endDate:Timestamp.now()});await createFreePresetChallenges('p');expect(__get('challenges','manual')?.completionStatus).toBe('in_progress');const generated=__all('challenges').filter(([id])=>id!=='manual');expect(generated).toHaveLength(2);for(const [,c] of generated){expect(c.activityTypes).toEqual(['Feed']);expect(c.participants).toEqual([new DocumentReference('users','u')]);}});
