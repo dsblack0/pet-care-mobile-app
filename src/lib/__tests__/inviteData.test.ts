@@ -160,7 +160,7 @@ describe('sendInvite', () => {
     expect(inviteMember).not.toHaveBeenCalled();
   });
 
-  it('creates the invite and opens the share sheet', async () => {
+  it('creates the invite and shares its code', async () => {
     signIn({ uid: 'alex', email: 'alex@example.com', emailVerified: true });
     jest.mocked(inviteMember).mockResolvedValue({
       invitationId: 'inv1',
