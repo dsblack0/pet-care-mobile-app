@@ -10,12 +10,14 @@ import {
 
 import {
   getFamily,
+  getUserPetsForPet,
   getMemoriesForPet,
   getPoints,
   getLevels,
   getChallengesForPet,
   getSchedulesForPet,
 } from "@/lib/db";
+import { currentUserId } from "@/lib/auth";
 import { resolveLocationForSave } from "@/lib/location";
 import { challengeChanges, levelForTotal } from "@/lib/challengeAccounting";
 import { countsToward } from "@/lib/challengeProgress";
@@ -84,6 +86,10 @@ async function findScheduleToLink(
 }
 
 export async function logActivity(input: LogActivityInput): Promise<Memory> {
+  const uid = currentUserId();
+  const links = await getUserPetsForPet(input.petId);
+  const active = new Set(links.map(l=>l.userId.id));
+  if (input.createdBy !== uid || !active.has(uid) || input.participants.some(id=>!active.has(id))) throw new Error("Only current family members can log activities.");
   const locationLabel = await resolveLocationForSave(input.location);
   // A new Firestore document id, generated locally, so the photo can be named after it.
   const memoryId = doc(collection(db, "memories")).id;
@@ -126,6 +132,9 @@ export async function logActivity(input: LogActivityInput): Promise<Memory> {
   await runTransaction(db, async (tx) => {
     const petDocument = doc(db, "pets", input.petId);
     const petSnapshot = await tx.get(petDocument);
+    const memberSnapshots = await Promise.all(links.filter(l=>l.userId.id===uid || input.participants.includes(l.userId.id)).map(l=>tx.get(doc(db,"userPets",l.userPetId))));
+    const current = new Set(memberSnapshots.filter(s=>s.exists()).map(s=>s.data()?.userId.id));
+    if (!current.has(uid) || input.participants.some(id=>!current.has(id))) throw new Error("Family membership changed. Please reopen the form.");
     const challengeDocs = await Promise.all(challenges.filter((c) => c.completionStatus !== "cancelled").map((c) => tx.get(doc(db, "challenges", c.challengeId))));
     if (!petSnapshot.exists()) throw new Error("Pet no longer exists.");
     const loggedMemory = { memoryId, ...newMemory } as Memory;

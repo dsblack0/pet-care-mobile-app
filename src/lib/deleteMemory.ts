@@ -24,6 +24,7 @@ export async function deleteMemory(petId: string, memoryId: string) {
     ]);
     if (!memorySnapshot.exists()) throw new Error("Memory has already been deleted.");
     if (memorySnapshot.data().createdBy?.id !== currentUserId()) throw new Error("Only the person who posted this memory can delete it.");
+    if (memorySnapshot.data().petId?.id !== petId) throw new Error("Memory belongs to a different pet.");
     if (!petSnapshot.exists()) throw new Error("Pet not found.");
     const d = memorySnapshot.data();
     const points = Number(d.bonusPoints ?? 0);

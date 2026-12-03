@@ -1,3 +1,5 @@
+import { PetDeletion } from "@/components/pet/PetDeletion";
+import { deleteAccount } from "@/lib/familyDeletion";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
@@ -463,6 +465,7 @@ export default function ProfileScreen() {
             />
             <Text style={styles.settingsText}>Sign out</Text>
           </Pressable>
+          <PetDeletion button label="Delete account" title="Permanently delete your account?" message={"You will lose access to your account, personal information and pet families.\n\nAny pet families you own will also be permanently deleted, including their memories, pictures, walking routes, challenges, rewards and care schedules.\n\nMemories you have contributed to other pet families will be deleted.\n\nThis action cannot be undone."} confirmation="DELETE" password action={async(typed,password)=>{await deleteAccount(password,typed);router.replace("/welcome");}} />
         </ScrollView>
       )}
     </SafeAreaView>

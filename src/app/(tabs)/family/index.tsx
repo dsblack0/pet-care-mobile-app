@@ -1,3 +1,5 @@
+import { PetDeletion } from "@/components/pet/PetDeletion";
+import { isFamilyOwner, removeFamilyMember, leaveFamily, deletePetFamily, refreshAfterDeparture } from "@/lib/familyDeletion";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import type { ComponentProps } from "react";
@@ -55,6 +57,10 @@ export default function FamilyScreen() {
   const dataVersion = dataVersionStore.useValue();
   const { pets, pet } = usePets();
   const petId = pet?.petId;
+  const [ownerPet, setOwnerPet] = useState<string | null>(null);
+  useEffect(() => { let active=true; setOwnerPet(null); if(petId) void isFamilyOwner(petId).then(ok=>{if(active && ok)setOwnerPet(petId);}).catch(console.warn); return ()=>{active=false;}; }, [petId,dataVersion]);
+  const owner = !!petId && ownerPet===petId;
+  const depart = async () => { const remaining=await refreshAfterDeparture(); router.replace(remaining ? "/" : "/start"); };
 
   useEffect(() => {
     if (!petId) return;
@@ -182,6 +188,7 @@ export default function FamilyScreen() {
             />
             <View style={styles.card}>
               {members.map((m, i) => (
+                <View key={m.user.userId}>
                 <MemberRow
                   key={m.user.userId}
                   member={m}
@@ -191,6 +198,8 @@ export default function FamilyScreen() {
                   onNudge={() => nudge(m.user.userId)}
                   last={i === members.length - 1}
                 />
+                {owner && m.user.userId !== currentUserId() && <PetDeletion label="Remove member" title={`Remove ${m.user.name}?`} message={`They will lose access to ${pet.name}'s family. Previously shared memories, pictures and routes will remain. They need a new invitation to rejoin.`} action={async()=>{await removeFamilyMember(pet.petId,m.user.userId);}} />}
+                </View>
               ))}
             </View>
           </View>
@@ -255,6 +264,8 @@ export default function FamilyScreen() {
               ))}
             </View>
           </View>
+          {!owner && <PetDeletion button label="Leave family" title={`Leave ${pet.name}'s family?`} message="You will lose access to this family. Your previously shared memories, pictures and routes will remain. You need a new invitation to rejoin." action={async()=>{await leaveFamily(pet.petId);await depart();}} />}
+          {owner && <PetDeletion button label="Delete pet family" title={`Delete ${pet.name}'s family?`} message="This permanently removes the pet, memories, routes, challenges, rewards, schedules, memberships and invitations from Pawmily. Uploaded image files may remain in cloud storage. This cannot be undone." confirmation={pet.name} action={async(typed)=>{await deletePetFamily(pet.petId,typed);await depart();}} />}
         </ScrollView>
       )}
     </SafeAreaView>

@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 
-import { currentUserId } from "@/lib/auth";
+import { collection, query, where, onSnapshot } from "firebase/firestore";
+import { db } from "../../firebaseConfig";
+import { userRef } from "@/lib/db";
+import { currentUserId, sessionStore } from "@/lib/auth";
 import { fetchPetsForUser } from "@/lib/homeData";
 import { dataVersionStore, selectedPetStore } from "@/lib/store";
 import type { Pet } from "@/types/firestore";
@@ -22,6 +25,17 @@ export function usePets() {
     };
   }, [dataVersion]);
 
+  useEffect(() => {
+    const uid=currentUserId();
+    return onSnapshot(query(collection(db,"userPets"),where("userId","==",userRef(uid))), snapshot=>{
+      if(snapshot.metadata.fromCache) return;
+      const ids=new Set(snapshot.docs.map(d=>d.data().petId.id));
+      setPets(previous=>previous.filter(p=>ids.has(p.petId)));
+      if(selectedPetStore.get() && !ids.has(selectedPetStore.get()!)) selectedPetStore.set(null);
+      if(!ids.size && sessionStore.get()==="ready") sessionStore.set("onboarding");
+      dataVersionStore.set(dataVersionStore.get()+1);
+    },console.warn);
+  }, []);
   const pet = pets.find((p) => p.petId === selectedPetId) ?? pets[0] ?? null;
   return { pets, pet };
 }
