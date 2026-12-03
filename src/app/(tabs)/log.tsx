@@ -1,3 +1,5 @@
+import { useCarePlan } from "@/hooks/useCarePlan";
+import { eligibleTasks } from "@/lib/carePlan";
 import { RoutePicker } from "@/components/walk/RoutePicker";
 import type { SavedWalk } from "@/lib/savedWalks";
 import { WalkRecorder } from "@/components/walk/WalkRecorder";
@@ -76,13 +78,20 @@ export default function LogScreen() {
 
   const { pets, pet } = usePets();
   const petId = pet?.petId;
+  const {data:care}=useCarePlan(petId);
+  const [careTaskId,setCareTaskId]=useState<string|null>(null);
+  const [directCare,setDirectCare]=useState(false);
+  const options=eligibleTasks(care?.schedules??[],care?.memories??[],auth.currentUser?.uid??"",activity??"",occurredAt);
 
   // "Log for this challenge" opens this tab with the activity (and assignee) chosen.
   // Each tap sends a new `t`, so the same activity can be picked again later.
-  const params = useLocalSearchParams<{ activity?: string; participant?: string; t?: string }>();
+  const params = useLocalSearchParams<{ activity?: string; participant?: string; careTaskId?: string; t?: string }>();
   const [appliedParams, setAppliedParams] = useState<string | undefined>();
   if (params.activity && params.t && params.t !== appliedParams) {
     setAppliedParams(params.t);
+    setCareTaskId(params.careTaskId??null);
+    setDirectCare(!!params.careTaskId);
+    setOccurredAt(new Date());
     setActivity(params.activity);
     setParticipants(
       [auth.currentUser?.uid, params.participant].filter(
@@ -103,6 +112,8 @@ export default function LogScreen() {
 
   const resetForm = () => {
     setActivity(null);
+    setCareTaskId(null);
+    setDirectCare(false);
     setWalkRoute(null);
     setDuration(null);
     setOtherActivity("");
@@ -118,6 +129,8 @@ export default function LogScreen() {
   const selectPet = (id: string) => {
     if (id === petId) return;
     setWalkRoute(null);
+    setCareTaskId(null);
+    setDirectCare(false);
     selectedPetStore.set(id);
     setParticipants([currentUserId()]);
   };
@@ -148,6 +161,7 @@ export default function LogScreen() {
     (activity !== "Other" || !!otherActivity.trim()) &&
     (duration !== "custom" || (Number.isFinite(minutes) && !!minutes && minutes > 0)) &&
     occurredAt.getTime() <= Date.now() &&
+    (!directCare || options.some(s=>s.careScheduleId===careTaskId)) &&
     !submitting;
 
   const submit = async () => {
@@ -156,6 +170,7 @@ export default function LogScreen() {
     setError(null);
     try {
       await logActivity({
+        careTaskId: careTaskId,
         walkRoute: activity === "Walk" ? walkRoute : null,
         petId: pet.petId,
         createdBy: currentUserId(),
@@ -230,7 +245,7 @@ export default function LogScreen() {
             />
             <ActivityGrid
               selected={activity}
-              onSelect={value => { setActivity(value); if (value !== "Walk") setWalkRoute(null); }}
+              onSelect={value => { if(directCare) return; setCareTaskId(null); setActivity(value); if (value !== "Walk") setWalkRoute(null); }}
               species={pet?.species}
             />
             {activity === "Walk" && <View style={[styles.challengePreview, styles.walkRouteSpacing]}>
@@ -244,6 +259,11 @@ export default function LogScreen() {
             )}
           </View>
 
+          {directCare?<View style={styles.challengePreview}><SectionHeader title="Care task"/><Text style={styles.challengePreviewName}>{care?.schedules.find(s=>s.careScheduleId===careTaskId)?.name??activity}</Text><Text style={styles.challengePreviewDetail}>{options.some(s=>s.careScheduleId===careTaskId)?"Saving this memory will complete your care task.":"This task is not available for the selected date. Return to the Care Plan or choose an eligible date."}</Text></View>:(options.length>0||careTaskId)&&<View style={styles.challengePreview}><SectionHeader title="Complete a care task" hint="Optional"/>
+            {options.map(s=><Pressable key={s.careScheduleId} onPress={()=>setCareTaskId(s.careScheduleId)}><Text style={styles.challengePreviewName}>{careTaskId===s.careScheduleId?"✓ ":"○ "}{s.name??s.activityType} · {s.scheduledTime??"Anytime"}</Text></Pressable>)}
+            <Pressable onPress={()=>setCareTaskId(null)}><Text style={styles.challengePreviewName}>{careTaskId===null?"✓ ":"○ "}Just log a memory</Text></Pressable>
+            {careTaskId&&!options.some(s=>s.careScheduleId===careTaskId)&&<Text style={styles.challengePreviewDetail}>Selected task is no longer available. Choose another or log a normal memory.</Text>}
+          </View>}
           <View>
             <SectionHeader
               title="How long?"

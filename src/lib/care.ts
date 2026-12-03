@@ -1,3 +1,4 @@
+import { scheduled, matches, dayKey } from "@/lib/carePlan";
 import { toDate } from "@/lib/homeData";
 import { formatScheduledTime, formatTime, isSameDay } from "@/lib/format";
 import type { CareSchedule, Memory, User } from "@/types/firestore";
@@ -28,8 +29,8 @@ export function getCareRows(
 ): CareRow[] {
   const todays = memories.filter((m) => isSameDay(toDate(m.occurredAt), now));
 
-  return schedules.map((s) => {
-    const done = todays.find((m) => m.careScheduleId?.id === s.careScheduleId);
+  return schedules.filter(s=>scheduled(s,dayKey(now))).map((s) => {
+    const done = todays.find((m) => matches(s,m,dayKey(now)));
 
     if (done) {
       const doneBy = usersById[done.createdBy.id]?.name ?? "someone";
@@ -40,29 +41,11 @@ export function getCareRows(
         doneBy,
       };
     }
-    // No set time: due sometime today, never overdue.
-    if (!s.scheduledTime) {
-      return { schedule: s, status: "Later", subtitle: "Anytime today" };
-    }
-    const [h, min] = s.scheduledTime.split(":").map(Number);
-    const due = new Date(now);
-    due.setHours(h, min, 0, 0);
-    if (now >= due) {
-      return {
-        schedule: s,
-        status: "Open",
-        subtitle: `${partOfDay(h)} ${s.activityType.toLowerCase()} still needed`,
-      };
-    }
-    return {
-      schedule: s,
-      status: "Later",
-      subtitle: `Due at ${formatScheduledTime(s.scheduledTime)}`,
-    };
+    return { schedule: s, status: "Open", subtitle: s.scheduledTime ? formatScheduledTime(s.scheduledTime) : "Anytime today" };
   });
 }
 
-// waiting: something is overdue. happy: everything due so far is done. calm: nothing due yet.
+// Waiting: unfinished care today. Scheduled times are informational.
 export function getMood(rows: CareRow[]): PetMood {
   if (rows.some((r) => r.status === "Open")) return "waiting";
   if (rows.some((r) => r.status === "Done")) return "happy";
@@ -124,7 +107,7 @@ export function getPetLine(rows: CareRow[], ctx: PetLineContext): PetLine {
   // A level-up is shown once, right after it happens.
   if (ctx.leveledUp) return { text: "Look how much we've grown!" };
 
-  // Care that's overdue comes next, since it matters most.
+  // Unfinished daily care comes next.
   if (open)
     return {
       text: `I'm still waiting on ${MY_THING[open.schedule.activityType] ?? open.schedule.activityType.toLowerCase()}...`,

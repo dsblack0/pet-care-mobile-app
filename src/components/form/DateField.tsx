@@ -18,10 +18,11 @@ type Props = {
   value: Date | null;
   onChange: (date: Date) => void;
   maximumDate?: Date;
+  minimumDate?: Date;
 };
 
 /** A date field. Android shows the system dialog; iOS shows a spinner in a sheet. */
-export function DateField({ label, value, onChange, maximumDate }: Props) {
+export function DateField({ label, value, onChange, maximumDate, minimumDate }: Props) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<Date>(value ?? new Date());
 
@@ -55,6 +56,7 @@ export function DateField({ label, value, onChange, maximumDate }: Props) {
           value={draft}
           mode="date"
           maximumDate={maximumDate}
+          minimumDate={minimumDate}
           onValueChange={(_, date) => {
             setOpen(false);
             onChange(date);
@@ -94,6 +96,7 @@ export function DateField({ label, value, onChange, maximumDate }: Props) {
                 mode="date"
                 display="spinner"
                 maximumDate={maximumDate}
+          minimumDate={minimumDate}
                 onValueChange={(_, date) => setDraft(date)}
               />
             </View>

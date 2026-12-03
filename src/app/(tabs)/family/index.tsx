@@ -1,3 +1,4 @@
+import { CarePlanCard } from "@/components/pet/CarePlanCard";
 import { PetDeletion } from "@/components/pet/PetDeletion";
 import { isFamilyOwner, removeFamilyMember, leaveFamily, deletePetFamily, refreshAfterDeparture } from "@/lib/familyDeletion";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -181,6 +182,7 @@ export default function FamilyScreen() {
               ))}
             </View>
           </View>
+          <CarePlanCard petId={pet.petId} title={`${pet.name}’s Care Plan`}/>
           <View>
             <SectionHeader
               title="Family members"

@@ -1,3 +1,5 @@
+import { settleCare } from "@/lib/carePlanData";
+import { AppState } from "react-native";
 import { useEffect, useState } from "react";
 
 import { collection, query, where, onSnapshot } from "firebase/firestore";
@@ -37,5 +39,6 @@ export function usePets() {
     },console.warn);
   }, []);
   const pet = pets.find((p) => p.petId === selectedPetId) ?? pets[0] ?? null;
+  useEffect(()=>{if(!pet?.petId)return;const id=pet.petId;const check=()=>void settleCare(id).catch(console.warn);check();const sub=AppState.addEventListener("change",s=>{if(s==="active")check();});return()=>sub.remove();},[pet?.petId]);
   return { pets, pet };
 }

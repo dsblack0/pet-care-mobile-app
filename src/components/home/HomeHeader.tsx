@@ -25,6 +25,7 @@ type Props = {
   title?: string;
   /** Show a back button, for screens opened on top of a tab. */
   showBack?: boolean;
+  onBack?: () => void;
   /** Show the pet name with a switcher (Home and Family). Other pages show their title. */
   switchPet?: boolean;
   /** Show the Profile button (Home only). */
@@ -48,6 +49,7 @@ export function HomeHeader({
   compact,
   title,
   showBack,
+  onBack,
   switchPet,
   showProfile = true,
 }: Props) {
@@ -58,7 +60,7 @@ export function HomeHeader({
   return (
     <View style={styles.bar}>
       <View style={styles.leading}>
-        {showBack && <BackButton onPress={goBack} style={styles.back} />}
+        {showBack && <BackButton onPress={onBack ?? goBack} style={styles.back} />}
         <Pressable
           style={styles.petButton}
           onPress={() => setPickerOpen(true)}

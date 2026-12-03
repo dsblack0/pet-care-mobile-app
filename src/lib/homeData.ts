@@ -83,6 +83,7 @@ export async function fetchPetHome(pet: Pet): Promise<PetHomeData> {
       )[0] ?? null;
 
   const usersById = await fetchUsers([
+    ...schedules.flatMap(s=>s.assignedTo?[s.assignedTo]:[]),
     ...(challenge?.participants ?? []).map((r) => r.id),
     ...memories.flatMap((m) => [
       m.createdBy.id,

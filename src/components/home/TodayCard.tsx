@@ -1,3 +1,4 @@
+import { currentUserId } from "@/lib/auth";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Link, router } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -5,8 +6,8 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { ActivityIcon } from "@/components/home/ActivityIcon";
 import { MemoryPhoto } from "@/components/memories/MemoryPhoto";
 import { colors, fonts } from "@/constants/theme";
-import { getCareRows, partOfDay, type CareRow } from "@/lib/care";
-import { formatScheduledTime, formatTime, isSameDay } from "@/lib/format";
+import { getCareRows, partOfDay } from "@/lib/care";
+import { formatTime, isSameDay } from "@/lib/format";
 import { toDate } from "@/lib/homeData";
 import { memoryActivityName } from "@/lib/memoryActivityName";
 import type { CareSchedule, Memory, Pet, User } from "@/types/firestore";
@@ -30,19 +31,6 @@ function careTitle(s: CareSchedule): string {
   return `${partOfDay(hour)} ${noun}`;
 }
 
-function careSubtitle({ schedule, status }: CareRow): string {
-  const time = schedule.scheduledTime
-    ? formatScheduledTime(schedule.scheduledTime)
-    : "Anytime";
-  return status === "Open" ? `Was due ${time}` : `${time} · Anyone`;
-}
-
-const openLog = (activity: string) =>
-  router.navigate({
-    pathname: "/log",
-    params: { activity, t: String(Date.now()) },
-  });
-
 type CareProps = {
   schedules: CareSchedule[];
   memories: Memory[];
@@ -51,60 +39,12 @@ type CareProps = {
 
 /** Scheduled care that hasn't been logged yet today. Hidden when nothing is scheduled. */
 export function UpcomingCareCard({ schedules, memories, usersById }: CareProps) {
-  const rows = getCareRows(schedules, memories, usersById);
-  if (rows.length === 0) return null;
-  const remaining = rows.filter((r) => r.status !== "Done");
-
-  return (
-    <View style={styles.section}>
-      <View style={styles.headerRow}>
-        <Text style={styles.heading}>Upcoming care</Text>
-        <Text style={styles.count}>
-          {remaining.length ? `${remaining.length} remaining` : "All done"}
-        </Text>
-      </View>
-      {remaining.length === 0 ? (
-        <View style={[styles.card, styles.doneCard]}>
-          <Ionicons name="checkmark-circle" size={22} color={colors.primary} />
-          <Text style={styles.doneText}>All of today&apos;s care is done.</Text>
-        </View>
-      ) : (
-        <View style={styles.list}>
-          {remaining.map((row) => (
-            <Pressable
-              key={row.schedule.careScheduleId}
-              style={({ pressed }) => [
-                styles.card,
-                styles.careRow,
-                pressed && styles.pressed,
-              ]}
-              onPress={() => openLog(row.schedule.activityType)}
-              accessibilityRole="button"
-              accessibilityLabel={`Log ${careTitle(row.schedule)}`}
-            >
-              <ActivityIcon activityType={row.schedule.activityType} />
-              <View style={styles.careText}>
-                <Text style={styles.careTitle}>{careTitle(row.schedule)}</Text>
-                <Text
-                  style={[
-                    styles.careSubtitle,
-                    row.status === "Open" && styles.overdue,
-                  ]}
-                >
-                  {careSubtitle(row)}
-                </Text>
-              </View>
-              <Ionicons
-                name="chevron-forward"
-                size={20}
-                color={colors.textMuted}
-              />
-            </Pressable>
-          ))}
-        </View>
-      )}
-    </View>
-  );
+  const rows=getCareRows(schedules,memories,usersById);
+  const done=rows.filter(r=>r.status==="Done").length;
+  return <View style={styles.section}><View style={styles.headerRow}><Text style={styles.heading}>Daily Care</Text><Link href="/family/care-plan" style={styles.viewAll}>View plan ›</Link></View>
+  <Text style={styles.count}>{rows.length?`${done} of ${rows.length} completed`:"No care tasks planned today"}</Text>
+  {rows.map(row=>{const s=row.schedule,allowed=!s.assignedTo||s.assignedTo===currentUserId();return <Pressable key={s.careScheduleId} disabled={row.status==="Done"||!allowed} style={[styles.card,styles.careRow]} onPress={()=>router.navigate({pathname:"/log",params:{activity:s.activityType,careTaskId:s.careScheduleId,t:String(Date.now())}})}><ActivityIcon activityType={s.activityType}/><View style={styles.careText}><Text style={styles.careTitle}>{s.name??careTitle(s)}</Text><Text style={styles.careSubtitle}>{row.status==="Done"?row.subtitle:`${s.scheduledTime??"Anytime"} · ${!s.assignedTo?"Anyone can do":allowed?"You":usersById[s.assignedTo]?.name??"Family member"}`}</Text></View>{row.status==="Done"?<Text style={styles.viewAll}>✓</Text>:allowed?<View style={styles.careLog}><Text style={styles.careLogText}>Log</Text></View>:null}</Pressable>;})}
+  {rows.length>0&&done===rows.length&&<Text style={styles.doneText}>Today's care is complete!</Text>}</View>;
 }
 
 type MomentsProps = {
@@ -190,6 +130,8 @@ export function TodayMomentsCard({ pet, memories }: MomentsProps) {
 }
 
 const styles = StyleSheet.create({
+  careLog: {padding:10,borderRadius:12,backgroundColor:colors.primary},
+  careLogText: {fontFamily:fonts.subheading,color:"white"},
   section: { gap: 12 },
   headerRow: {
     flexDirection: "row",

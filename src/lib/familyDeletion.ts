@@ -1,3 +1,4 @@
+import { dayKey } from "@/lib/carePlan";
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { deleteUser, EmailAuthProvider, reauthenticateWithCredential } from 'firebase/auth';
 import { collection, doc, getDocs, getDoc, query, where, writeBatch, runTransaction, type DocumentReference } from 'firebase/firestore';
@@ -46,6 +47,8 @@ async function unlink(petId:string, target:string, ownerAction:boolean) {
   const owners=links.filter(m=>m.userId.id===actor && m.role==='owner');
   if(ownerAction && !owners.length) throw Error('Only the family owner can remove members.');
   if(targets.some(m=>m.role==='owner')) throw Error('Owners must transfer ownership or delete the family first. Ownership transfer is not available yet.');
+  const care=await rows("careSchedules","petId",petRef(petId));
+  const tomorrow=new Date();tomorrow.setDate(tomorrow.getDate()+1);const effective=dayKey(tomorrow);
   const pref=await rows('challengePreferences','petId',petRef(petId));
   const user=await getDoc(userRef(target));
   const invites=await rows('invitations','petId',petRef(petId));
@@ -56,6 +59,12 @@ async function unlink(petId:string, target:string, ownerAction:boolean) {
     const remove=active.filter(m=>m.data()?.userId.id===target);
     if(remove.some(m=>m.data()?.role==='owner')) throw Error('Cannot remove an owner.');
     if(!remove.length) return;
+    for(const s of care.docs){const d=s.data();if(d.assignedTo!==target||d.endDay)continue;
+      if(d.recurrence==="once"&&d.startDay<effective)continue;
+      tx.update(s.ref,{endDay:effective});
+      const template={...d};delete template.completedMemoryIds;
+      tx.set(doc(collection(db,"careSchedules")),{...template,assignedTo:null,startDay:d.startDay>effective?d.startDay:effective,plannedAt:Date.now()});
+    }
     // Future preferences and outstanding invitations are cleaned in the same commit.
     for(const p of pref.docs) {
       const d=p.data();
