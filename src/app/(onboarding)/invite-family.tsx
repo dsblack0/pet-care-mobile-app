@@ -1,4 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
+import * as Clipboard from "expo-clipboard";
 import { router } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
@@ -17,7 +18,7 @@ import { onboardingStore } from "@/lib/onboardingData";
 export default function OnboardingFamilyScreen() {
   const { petId, petName } = onboardingStore.useValue();
   const [email, setEmail] = useState("");
-  const [invited, setInvited] = useState<string[]>([]);
+  const [invited, setInvited] = useState<{ email: string; code: string }[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
 
@@ -28,7 +29,10 @@ export default function OnboardingFamilyScreen() {
     try {
       const result = await sendInvite(petId, currentUserId(), email);
       if (result.ok) {
-        setInvited((list) => [...list, email.trim().toLowerCase()]);
+        setInvited((list) => [
+          ...list,
+          { email: email.trim().toLowerCase(), code: result.token },
+        ]);
         setEmail("");
       } else {
         setError(result.error);
@@ -77,7 +81,7 @@ export default function OnboardingFamilyScreen() {
           </Pressable>
         </View>
         <Text style={styles.hint}>
-          They’ll get an invite that lasts 7 days.
+          Share the invite code with them. It expires in 7 days.
         </Text>
       </View>
 
@@ -85,8 +89,8 @@ export default function OnboardingFamilyScreen() {
         <View>
           <SectionHeader title="Invited" hint={`${invited.length}`} />
           <View style={[onboardingStyles.card, styles.list]}>
-            {invited.map((address) => (
-              <View key={address} style={styles.invitedRow}>
+            {invited.map(({ email: address, code }) => (
+              <View key={code} style={styles.invitedRow}>
                 <View style={styles.check}>
                   <Ionicons
                     name="paper-plane"
@@ -97,6 +101,19 @@ export default function OnboardingFamilyScreen() {
                 <Text style={styles.address} numberOfLines={1}>
                   {address}
                 </Text>
+                <Pressable
+                  style={styles.copyCodeButton}
+                  onPress={() => void Clipboard.setStringAsync(code)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Copy invite code for ${address}`}
+                  hitSlop={8}
+                >
+                  <Ionicons
+                    name="copy-outline"
+                    size={18}
+                    color={colors.primary}
+                  />
+                </Pressable>
                 <Text style={styles.pending}>Pending</Text>
               </View>
             ))}
@@ -132,6 +149,12 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   address: { flex: 1, fontSize: 15, color: colors.text },
+  copyCodeButton: {
+    width: 32,
+    height: 32,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   pending: {
     fontSize: 12,
     fontFamily: fonts.subheading,

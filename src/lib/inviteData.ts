@@ -47,9 +47,10 @@ export async function sendInvite(
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
   }
 }
-export async function resendInvite(invitationId: string): Promise<void> {
+export async function resendInvite(invitationId: string): Promise<string> {
   const created = await replaceInvitation(invitationId);
   await shareInvitation(created.token);
+  return created.token;
 }
 export type InviteState =
   | "pending"

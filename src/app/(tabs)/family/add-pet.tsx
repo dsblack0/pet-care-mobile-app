@@ -11,8 +11,7 @@ import { HomeHeader } from "@/components/home/HomeHeader";
 import { PetForm } from "@/components/pet/PetForm";
 import { colors } from "@/constants/theme";
 import { usePets } from "@/hooks/usePets";
-import { currentUserId } from "@/lib/auth";
-import { addPet } from "@/lib/petData";
+import { createExistingAccountPet } from "@/lib/onboardingData";
 import { selectedPetStore } from "@/lib/store";
 
 export default function AddPetScreen() {
@@ -40,10 +39,10 @@ export default function AddPetScreen() {
           <PetForm
             submitLabel="Add pet"
             submitIcon="add"
-            footerHint="You can add care routines, medications and family access after creating the profile."
+            footerHint="Next, invite family, choose challenge preferences, and add care notes for this pet."
             onSubmit={async (input) => {
-              await addPet(currentUserId(), input);
-              router.navigate("/");
+              await createExistingAccountPet(input);
+              router.replace("/invite-family");
             }}
           />
         </ScrollView>

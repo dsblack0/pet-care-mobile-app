@@ -1,6 +1,5 @@
-// Answers collected during onboarding. They feed the challenge generator (the LLM for Plus,
-// the default set for free). Only activityTypes has a Firestore home today
-// (challengePreferences); the rest are held here until the models get fields for them.
+// Answers collected during pet setup. Activity types are stored in
+// challengePreferences; weekly count and restrictions are saved as pet settings.
 import { addPet, type NewPetInput } from "@/lib/petData";
 import { setChallengeSettings } from "@/lib/challengePlans";
 import { createFreePresetChallenges } from "@/lib/weeklyChallenges";
@@ -24,8 +23,10 @@ export const CHALLENGE_ACTIVITIES = [
 ] as const;
 
 export type ChallengePlan = "plus" | "free";
+export type PetSetupMode = "newAccount" | "existingAccount";
 
 export type OnboardingAnswers = {
+  setupMode: PetSetupMode;
   petId: string | null;
   petName: string;
   species: string;
@@ -38,6 +39,7 @@ export type OnboardingAnswers = {
 };
 
 const EMPTY: OnboardingAnswers = {
+  setupMode: "newAccount",
   petId: null,
   petName: "",
   species: "",
@@ -52,15 +54,33 @@ export function updateAnswers(patch: Partial<OnboardingAnswers>) {
   onboardingStore.set({ ...onboardingStore.get(), ...patch });
 }
 
-/** Step 2: create the pet with the signed-in user as owner. */
-export async function createOnboardingPet(input: NewPetInput) {
+async function createPetForSetup(
+  input: NewPetInput,
+  setupMode: PetSetupMode,
+) {
   const pet = await addPet(currentUserId(), input);
-  updateAnswers({ petId: pet.petId, petName: pet.name, species: pet.species });
+  onboardingStore.set({
+    ...EMPTY,
+    setupMode,
+    petId: pet.petId,
+    petName: pet.name,
+    species: pet.species,
+  });
   return pet;
 }
 
-/** Last step: save what has a home in Firestore and open the app. */
-export async function finishOnboarding(plan: ChallengePlan) {
+/** Step 2 for a new account: create the pet with the signed-in user as owner. */
+export async function createOnboardingPet(input: NewPetInput) {
+  return createPetForSetup(input, "newAccount");
+}
+
+/** Create a pet for an existing account and start its preference setup. */
+export async function createExistingAccountPet(input: NewPetInput) {
+  return createPetForSetup(input, "existingAccount");
+}
+
+/** Last step: save preferences and open the app. */
+export async function finishPetSetup(plan: ChallengePlan) {
   const answers = onboardingStore.get();
   if (answers.petId) {
     await saveChallengePreference(
