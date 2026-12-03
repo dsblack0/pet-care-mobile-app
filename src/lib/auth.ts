@@ -17,14 +17,12 @@ import {
   getDoc,
   getDocs,
   query,
-  setDoc,
   where,
 } from "firebase/firestore";
 import { Platform } from "react-native";
 
 import { createStore, selectedPetStore } from "@/lib/store";
 import { app, db } from "../../firebaseConfig";
-import { createUser, type UserGender } from "../../models/users";
 
 // Keep the sign-in across app restarts on iOS/Android.
 function makeAuth(): Auth {
@@ -121,15 +119,8 @@ export function currentUserId(): string {
   return uid;
 }
 
-/** Create the Auth account and its users document, then start onboarding. */
-export async function createAccount(
-  name: string,
-  email: string,
-  password: string,
-  age: number | null = null,
-  gender: UserGender | null = null,
-  profilePhotoPath: string | null = null,
-) {
+/** Create the Auth identity; the Firestore profile is saved with the pet later. */
+export async function createAuthAccount(email: string, password: string) {
   onboardingInProgress = true;
   sessionStore.set("onboarding");
   try {
@@ -137,21 +128,6 @@ export async function createAccount(
       auth,
       email.trim(),
       password,
-    );
-    await setDoc(
-      doc(db, "users", user.uid),
-      createUser(
-        name.trim(),
-        email.trim().toLowerCase(),
-        {
-          email: true,
-          text: false,
-          push: true,
-        },
-        profilePhotoPath,
-        age,
-        gender,
-      ),
     );
     await sendEmailVerification(user);
   } catch (e) {

@@ -34,7 +34,7 @@ export default function OnboardingPaceScreen() {
 
   return (
     <OnboardingShell
-      step={4}
+      step={3}
       title="How many challenges a week?"
       subtitle="Start with what feels doable for your family."
       buttonLabel="Continue"

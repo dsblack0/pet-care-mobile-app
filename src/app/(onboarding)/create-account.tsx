@@ -10,16 +10,20 @@ import {
   onboardingStyles,
 } from "@/components/onboarding/OnboardingShell";
 import { TextField } from "@/components/onboarding/TextField";
-import { authErrorMessage, createAccount } from "@/lib/auth";
+import { auth, authErrorMessage } from "@/lib/auth";
 import { pendingInvitation, rememberInvitation } from "@/lib/pendingInvite";
-import { uploadImage } from "@/lib/storage";
+import {
+  clearSignUpDraft,
+  signUpDraftStore,
+  updateSignUpDraft,
+} from "@/lib/signUpData";
 
 export default function CreateAccountScreen() {
   const { invitationId } = useLocalSearchParams<{ invitationId?: string }>();
-  const [name, setName] = useState("");
-  const [profilePhotoUri, setProfilePhotoUri] = useState<string | null>(null);
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const { name, profilePhotoUri, email, password } =
+    signUpDraftStore.useValue();
+  const authCreated = !!auth.currentUser;
+  const accountEmail = email.trim() || auth.currentUser?.email || "";
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -31,7 +35,8 @@ export default function CreateAccountScreen() {
         aspect: [1, 1],
         quality: 0.8,
       });
-      if (!result.canceled) setProfilePhotoUri(result.assets[0].uri);
+      if (!result.canceled)
+        updateSignUpDraft({ profilePhotoUri: result.assets[0].uri });
     } catch (e) {
       setError(
         e instanceof Error ? e.message : "Could not open photos. Please try again.",
@@ -40,24 +45,22 @@ export default function CreateAccountScreen() {
   };
 
   const submit = async () => {
-    if (!name.trim() || !email.trim() || !password) {
+    if (busy) return;
+    if (!name.trim() || !accountEmail.trim() || (!authCreated && !password)) {
       setError("Please fill in your first name, email and password.");
       return;
     }
     setBusy(true);
     setError(null);
     try {
+      if (!email.trim()) updateSignUpDraft({ email: accountEmail.trim() });
       // Resolve and persist the invite before Firebase changes auth state.
       const token = invitationId || (await pendingInvitation());
       if (token) await rememberInvitation(token);
-      const profilePhotoPath = profilePhotoUri
-        ? await uploadImage(profilePhotoUri, "users/profile.jpg")
-        : null;
-      await createAccount(name, email, password, null, null, profilePhotoPath);
-      // About you sends invited people on to their invitation afterwards.
-      router.replace("/about-you");
+      router.push("/about-you");
     } catch (e) {
       setError(authErrorMessage(e));
+    } finally {
       setBusy(false);
     }
   };
@@ -65,22 +68,25 @@ export default function CreateAccountScreen() {
   return (
     <OnboardingShell
       title="Create your account"
-      subtitle="Your family will see your first name when you log care for your pet."
-      buttonLabel="Create account"
+      subtitle="Your family will see your first name when you log care for your pet. You can review your preferences next."
+      buttonLabel="Continue"
       onPress={submit}
       busy={busy}
       error={error}
       footer={
-        <FooterLink
-          label="Already have an account? Sign in"
-          onPress={() =>
-            router.replace(
-              invitationId
-                ? { pathname: "/sign-in", params: { invitationId } }
-                : "/sign-in",
-            )
-          }
-        />
+        authCreated ? undefined : (
+          <FooterLink
+            label="Already have an account? Sign in"
+            onPress={() => {
+              clearSignUpDraft();
+              router.replace(
+                invitationId
+                  ? { pathname: "/sign-in", params: { invitationId } }
+                  : "/sign-in",
+              );
+            }}
+          />
+        )
       }
     >
       <PhotoPickerCard
@@ -93,30 +99,33 @@ export default function CreateAccountScreen() {
         <TextField
           label="First name"
           value={name}
-          onChangeText={setName}
+          onChangeText={(value) => updateSignUpDraft({ name: value })}
           placeholder="e.g. Alex"
           autoComplete="given-name"
           textContentType="givenName"
         />
         <TextField
           label="Email"
-          value={email}
-          onChangeText={setEmail}
+          value={accountEmail}
+          onChangeText={(value) => updateSignUpDraft({ email: value })}
+          editable={!authCreated}
           placeholder="you@example.com"
           autoCapitalize="none"
           autoComplete="email"
           keyboardType="email-address"
           textContentType="emailAddress"
         />
-        <TextField
-          label="Password"
-          value={password}
-          onChangeText={setPassword}
-          placeholder="At least 6 characters"
-          secureTextEntry
-          autoComplete="new-password"
-          textContentType="newPassword"
-        />
+        {!authCreated && (
+          <TextField
+            label="Password"
+            value={password}
+            onChangeText={(value) => updateSignUpDraft({ password: value })}
+            placeholder="At least 6 characters"
+            secureTextEntry
+            autoComplete="new-password"
+            textContentType="newPassword"
+          />
+        )}
       </View>
     </OnboardingShell>
   );

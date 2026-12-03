@@ -23,7 +23,7 @@ export default function StartScreen() {
           tint={colors.peach}
           iconColor={colors.openText}
           title="Add my pet"
-          body="Set up your pet’s profile, then invite your family."
+          body="Set up your pet, choose challenge preferences, then invite your family."
           onPress={() => router.push("/pet")}
         />
         <Choice

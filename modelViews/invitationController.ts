@@ -10,7 +10,6 @@ import {
   writeBatch,
   type DocumentData,
 } from "firebase/firestore";
-import * as Linking from "expo-linking";
 import { Share } from "react-native";
 import { db } from "../firebaseConfig";
 import { auth } from "../src/lib/auth";
@@ -145,21 +144,10 @@ export async function inviteMember(
   return createInvite(petId, address);
 }
 
-export function invitationLink(token: string, httpsOrigin?: string): string {
+export async function shareInvitation(token: string) {
   if (!validToken(token)) throw new Error("Invalid invitation code.");
-  if (httpsOrigin) {
-    const url = new URL(httpsOrigin);
-    if (url.protocol !== "https:" || url.username || url.password)
-      throw new Error("An HTTPS invitation origin is required.");
-    return `${url.origin}/invite/${encodeURIComponent(token)}`;
-  }
-  return Linking.createURL(`/invite/${encodeURIComponent(token)}`);
-}
-export async function shareInvitation(token: string, httpsOrigin?: string) {
-  const link = invitationLink(token, httpsOrigin);
   return Share.share({
-    message: `You're invited to join my pet family!\n\nInvitation code (copy this):\n${token}\n\nOpen in the app: ${link}\n\nIf the link isn't clickable, open Pawmily and choose Have an invitation code?\n\nSign in and verify your email to join.`,
-    url: link,
+    message: `You're invited to join my pet family!\n\nInvitation code:\n${token}\n\nEnter this code in Pawmily and sign in with the invited email address.`,
   });
 }
 

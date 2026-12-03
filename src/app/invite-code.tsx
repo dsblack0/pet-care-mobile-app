@@ -18,12 +18,18 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { BackButton } from "@/components/BackButton";
 import { PetFace } from "@/components/pet/PetFace";
 import { colors, fonts } from "@/constants/theme";
+import { auth, createAuthAccount } from "@/lib/auth";
 import { rememberInvitation } from "@/lib/pendingInvite";
+import {
+  clearSignUpPassword,
+  getStagedSignUpCredentials,
+} from "@/lib/signUpData";
 
 /** Fallback when a custom-scheme link was shared before the app was installed. */
 export default function InviteCodeScreen() {
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
   const scrollY = useSharedValue(0);
   const atBottom = useSharedValue(0);
 
@@ -43,6 +49,7 @@ export default function InviteCodeScreen() {
   };
 
   const submit = async () => {
+    if (busy) return;
     const token = code.trim();
     if (!/^[A-Za-z0-9_-]{20,}$/.test(token)) {
       setError(
@@ -50,11 +57,25 @@ export default function InviteCodeScreen() {
       );
       return;
     }
-    await rememberInvitation(token);
-    router.replace({
-      pathname: "/invite/[invitationId]",
-      params: { invitationId: token },
-    });
+    setBusy(true);
+    try {
+      await rememberInvitation(token);
+      const credentials = getStagedSignUpCredentials();
+      if (!auth.currentUser && credentials) {
+        await createAuthAccount(credentials.email, credentials.password);
+        clearSignUpPassword();
+      }
+      router.replace({
+        pathname: "/invite/[invitationId]",
+        params: { invitationId: token },
+      });
+    } catch (e) {
+      setError(
+        e instanceof Error ? e.message : "Could not open this invitation.",
+      );
+    } finally {
+      setBusy(false);
+    }
   };
 
   const empty = !code.trim();
@@ -147,10 +168,12 @@ export default function InviteCodeScreen() {
             <Pressable
               style={[styles.button, empty && styles.buttonDisabled]}
               onPress={() => void submit()}
-              disabled={empty}
+              disabled={empty || busy}
               accessibilityRole="button"
             >
-              <Text style={styles.buttonText}>Join</Text>
+              <Text style={styles.buttonText}>
+                {busy ? "One moment…" : "Join"}
+              </Text>
             </Pressable>
           </View>
         </ScrollView>

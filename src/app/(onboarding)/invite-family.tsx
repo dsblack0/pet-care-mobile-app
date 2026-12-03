@@ -1,4 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
+import * as Clipboard from "expo-clipboard";
 import { router } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
@@ -12,23 +13,31 @@ import {
 import { colors, fonts } from "@/constants/theme";
 import { currentUserId } from "@/lib/auth";
 import { sendInvite } from "@/lib/inviteData";
-import { onboardingStore } from "@/lib/onboardingData";
+import { completePetSetup, onboardingStore } from "@/lib/onboardingData";
 
 export default function OnboardingFamilyScreen() {
-  const { petId, petName } = onboardingStore.useValue();
+  const { petId, petName, setupComplete } = onboardingStore.useValue();
   const [email, setEmail] = useState("");
-  const [invited, setInvited] = useState<string[]>([]);
+  const [invited, setInvited] = useState<{ email: string; code: string }[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
 
   const invite = async () => {
-    if (!petId || sending) return;
+    if (sending) return;
+    if (!petId || !setupComplete) {
+      setError("Finish pet preferences before inviting family.");
+      return;
+    }
     setSending(true);
     setError(null);
     try {
       const result = await sendInvite(petId, currentUserId(), email);
       if (result.ok) {
-        setInvited((list) => [...list, email.trim().toLowerCase()]);
+        setInvited((list) => [
+          ...list,
+          { email: email.trim().toLowerCase(), code: result.token },
+        ]);
+        setError(result.shareError ?? null);
         setEmail("");
       } else {
         setError(result.error);
@@ -40,14 +49,30 @@ export default function OnboardingFamilyScreen() {
     }
   };
 
+  const copyInviteCode = async (code: string) => {
+    try {
+      await Clipboard.setStringAsync(code);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not copy invite code.");
+    }
+  };
+
+  const finish = () => {
+    if (!petId || !setupComplete) {
+      setError("Finish pet preferences before continuing.");
+      return;
+    }
+    completePetSetup();
+    router.replace("/");
+  };
+
   return (
     <OnboardingShell
-      step={2}
       canGoBack={false}
-      title={`Who else helps with ${petName || "your pet"}?`}
-      subtitle="Invite the people who share the care. Challenges work best when everyone can join in."
+      title={`Invite family to ${petName || "your pet"}`}
+      subtitle="Your pet’s challenge setup is saved. Invite the people who share the care."
       buttonLabel={invited.length ? "Continue" : "Skip for now"}
-      onPress={() => router.push("/focus")}
+      onPress={finish}
       error={error}
     >
       <View style={onboardingStyles.card}>
@@ -77,7 +102,7 @@ export default function OnboardingFamilyScreen() {
           </Pressable>
         </View>
         <Text style={styles.hint}>
-          They’ll get an invite that lasts 7 days.
+          Share the code with the invited email address. Codes expire in 7 days.
         </Text>
       </View>
 
@@ -85,8 +110,8 @@ export default function OnboardingFamilyScreen() {
         <View>
           <SectionHeader title="Invited" hint={`${invited.length}`} />
           <View style={[onboardingStyles.card, styles.list]}>
-            {invited.map((address) => (
-              <View key={address} style={styles.invitedRow}>
+            {invited.map(({ email: address, code }) => (
+              <View key={code} style={styles.invitedRow}>
                 <View style={styles.check}>
                   <Ionicons
                     name="paper-plane"
@@ -97,6 +122,19 @@ export default function OnboardingFamilyScreen() {
                 <Text style={styles.address} numberOfLines={1}>
                   {address}
                 </Text>
+                <Pressable
+                  style={styles.copyCodeButton}
+                  onPress={() => void copyInviteCode(code)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Copy invite code for ${address}`}
+                  hitSlop={8}
+                >
+                  <Ionicons
+                    name="copy-outline"
+                    size={18}
+                    color={colors.primary}
+                  />
+                </Pressable>
                 <Text style={styles.pending}>Pending</Text>
               </View>
             ))}
@@ -132,6 +170,12 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   address: { flex: 1, fontSize: 15, color: colors.text },
+  copyCodeButton: {
+    width: 32,
+    height: 32,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   pending: {
     fontSize: 12,
     fontFamily: fonts.subheading,

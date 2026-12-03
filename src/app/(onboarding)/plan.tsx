@@ -1,4 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { router } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSharedValue } from "react-native-reanimated";
@@ -7,30 +8,34 @@ import { OnboardingShell } from "@/components/onboarding/OnboardingShell";
 import { PetFace } from "@/components/pet/PetFace";
 import { colors, fonts } from "@/constants/theme";
 import {
-  finishOnboarding,
+  finishPetSetup,
   onboardingStore,
   type ChallengePlan,
+  updateAnswers,
 } from "@/lib/onboardingData";
 
 // Placeholder until in-app purchases are set up. Nothing is charged yet.
 const PLUS_PRICE = "$4.99 / month";
 
 export default function OnboardingPlanScreen() {
-  const { petName, species, restrictions } = onboardingStore.useValue();
-  const [plan, setPlan] = useState<ChallengePlan>("plus");
+  const { petName, species, restrictions, challengePlan } =
+    onboardingStore.useValue();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const scrollY = useSharedValue(0);
   const atBottom = useSharedValue(0);
   const name = petName || "your pet";
   const kind = species ? species.toLowerCase() : "pet";
+  const setPlan = (plan: ChallengePlan) =>
+    updateAnswers({ challengePlan: plan });
 
-  // On success the session switches to "ready" and the root layout shows the tabs.
+  // Save the pet and its preferences before moving on to optional family invites.
   const finish = async () => {
     setBusy(true);
     setError(null);
     try {
-      await finishOnboarding(plan);
+      await finishPetSetup();
+      router.replace("/invite-family");
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
       setBusy(false);
@@ -39,6 +44,7 @@ export default function OnboardingPlanScreen() {
 
   return (
     <OnboardingShell
+      step={5}
       title={`How should we make ${name}’s challenges?`}
       subtitle="You’re all set up. Pick the kind of weekly challenges your family gets."
       hero={
@@ -55,14 +61,16 @@ export default function OnboardingPlanScreen() {
         </View>
       }
       buttonLabel={
-        plan === "plus" ? "Start Pawmily Plus" : "Continue with free challenges"
+        challengePlan === "plus"
+          ? "Start Pawmily Plus"
+          : "Continue with free challenges"
       }
       onPress={finish}
       busy={busy}
       error={error}
     >
       <PlanCard
-        selected={plan === "plus"}
+        selected={challengePlan === "plus"}
         onPress={() => setPlan("plus")}
         badge="Custom"
         title="Pawmily Plus"
@@ -76,7 +84,7 @@ export default function OnboardingPlanScreen() {
         ]}
       />
       <PlanCard
-        selected={plan === "free"}
+        selected={challengePlan === "free"}
         onPress={() => setPlan("free")}
         title="Free"
         price="$0"

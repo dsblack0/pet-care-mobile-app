@@ -4,35 +4,47 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { OnboardingShell } from "@/components/onboarding/OnboardingShell";
 import { colors, fonts } from "@/constants/theme";
+import { auth, createAuthAccount } from "@/lib/auth";
 import { pendingInvitation } from "@/lib/pendingInvite";
-import { saveAboutYou } from "@/lib/profileData";
+import {
+  clearSignUpPassword,
+  signUpDraftStore,
+  updateSignUpDraft,
+} from "@/lib/signUpData";
 import {
   AGE_RANGES,
   INTERESTS,
-  type AgeRange,
   type Interest,
 } from "../../../models/users";
 
 export default function AboutYouScreen() {
-  const [ageRange, setAgeRange] = useState<AgeRange | null>(null);
-  const [interests, setInterests] = useState<Interest[]>([]);
+  const { ageRange, interests, email, name, password } =
+    signUpDraftStore.useValue();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const toggle = (interest: Interest) =>
-    setInterests((current) =>
-      current.includes(interest)
-        ? current.filter((i) => i !== interest)
-        : [...current, interest],
-    );
+  const toggle = (interest: Interest) => {
+    updateSignUpDraft({
+      interests: interests.includes(interest)
+        ? interests.filter((i) => i !== interest)
+        : [...interests, interest],
+    });
+  };
 
   const submit = async () => {
     if (!ageRange) return;
     setBusy(true);
     setError(null);
     try {
-      await saveAboutYou(ageRange, interests);
+      const accountEmail = email.trim() || auth.currentUser?.email?.trim() || "";
+      if (!name.trim() || !accountEmail || (!auth.currentUser && !password))
+        throw new Error("Go back and complete your account details.");
+      if (!email.trim()) updateSignUpDraft({ email: accountEmail });
       const token = await pendingInvitation();
+      if (token && !auth.currentUser) {
+        await createAuthAccount(accountEmail, password);
+        clearSignUpPassword();
+      }
       if (token)
         router.replace({
           pathname: "/invite/[invitationId]",
@@ -49,7 +61,7 @@ export default function AboutYouScreen() {
 
   return (
     <OnboardingShell
-      canGoBack={false}
+      backTo="/create-account"
       title="Let’s get to know you"
       subtitle="Your answers help Pawmily pick challenges your family will enjoy."
       buttonLabel="Continue"
@@ -66,7 +78,7 @@ export default function AboutYouScreen() {
               key={range}
               label={range}
               selected={ageRange === range}
-              onPress={() => setAgeRange(range)}
+              onPress={() => updateSignUpDraft({ ageRange: range })}
             />
           ))}
         </View>

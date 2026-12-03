@@ -5,6 +5,8 @@ import { sessionStore } from "@/lib/auth";
 import { clearPendingInvitation } from "@/lib/pendingInvite";
 import type { Invitation, Pet, User } from "@/types/firestore";
 import { auth } from "@/lib/auth";
+import { saveStagedUserProfile } from "@/lib/petData";
+import { clearSignUpDraft, getStagedUserProfile } from "@/lib/signUpData";
 import {
   inviteMember,
   pendingInvitations,
@@ -31,25 +33,45 @@ export async function fetchPendingInvites(
   }));
 }
 export type InviteResult =
-  | { ok: true; token: string }
+  | { ok: true; token: string; shareError?: string }
   | { ok: false; error: string };
 export async function sendInvite(
   petId: string,
   senderId: string,
   email: string,
 ): Promise<InviteResult> {
+  let created: Awaited<ReturnType<typeof inviteMember>>;
   try {
     if (auth.currentUser?.uid !== senderId) throw new Error("Please sign in.");
-    const created = await inviteMember(petId, email);
-    await shareInvitation(created.token);
-    return { ok: true, token: created.token };
+    created = await inviteMember(petId, email);
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
   }
+  try {
+    await shareInvitation(created.token);
+  } catch (e) {
+    return {
+      ok: true,
+      token: created.token,
+      shareError: e instanceof Error ? e.message : String(e),
+    };
+  }
+  return { ok: true, token: created.token };
 }
-export async function resendInvite(invitationId: string): Promise<void> {
+export type ResendInviteResult = { token: string; shareError?: string };
+export async function resendInvite(
+  invitationId: string,
+): Promise<ResendInviteResult> {
   const created = await replaceInvitation(invitationId);
-  await shareInvitation(created.token);
+  try {
+    await shareInvitation(created.token);
+  } catch (e) {
+    return {
+      token: created.token,
+      shareError: e instanceof Error ? e.message : String(e),
+    };
+  }
+  return { token: created.token };
 }
 export type InviteState =
   | "pending"
@@ -140,9 +162,12 @@ export async function acceptInvite(
 ): Promise<void> {
   if (auth.currentUser?.uid !== userId)
     throw new Error("Sign in with the invited email.");
+  const stagedProfile = getStagedUserProfile();
+  if (stagedProfile) await saveStagedUserProfile(userId, stagedProfile);
   const result = await acceptInvitation(invitation.invitationId);
   selectedPetStore.set(result.petId);
   await clearPendingInvitation();
+  clearSignUpDraft();
   dataVersionStore.set(dataVersionStore.get() + 1);
   sessionStore.set("ready");
 }

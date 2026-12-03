@@ -20,6 +20,7 @@ import { colors, fonts } from "@/constants/theme";
 import type { NewPetInput } from "@/lib/petData";
 
 type Props = {
+  initialValues?: NewPetInput;
   submitLabel: string;
   submitIcon?: ComponentProps<typeof Ionicons>["name"];
   footerHint?: string;
@@ -48,19 +49,36 @@ function toDateString(date: Date): string {
 }
 
 export function PetForm({
+  initialValues,
   submitLabel,
   submitIcon,
   footerHint,
   onSubmit,
 }: Props) {
-  const [photoUri, setPhotoUri] = useState<string | null>(null);
-  const [name, setName] = useState("");
-  const [species, setSpecies] = useState<(typeof SPECIES)[number] | null>(null);
-  const [breed, setBreed] = useState("");
-  const [age, setAge] = useState("");
-  const [birthday, setBirthday] = useState<Date | null>(null);
-  const [sex, setSex] = useState<(typeof SEXES)[number] | null>(null);
-  const [weight, setWeight] = useState("");
+  const [photoUri, setPhotoUri] = useState<string | null>(
+    initialValues?.localPhotoUri ?? null,
+  );
+  const [name, setName] = useState(initialValues?.name ?? "");
+  const [species, setSpecies] = useState<(typeof SPECIES)[number] | null>(
+    initialValues?.species
+      ? SPECIES.find((item) => item === initialValues.species) ?? "Other"
+      : null,
+  );
+  const [breed, setBreed] = useState(initialValues?.breed ?? "");
+  const [age, setAge] = useState(
+    initialValues?.age != null ? String(initialValues.age) : "",
+  );
+  const [birthday, setBirthday] = useState<Date | null>(
+    initialValues?.birthday
+      ? new Date(`${initialValues.birthday}T00:00:00`)
+      : null,
+  );
+  const [sex, setSex] = useState<(typeof SEXES)[number] | null>(
+    initialValues?.gender ?? null,
+  );
+  const [weight, setWeight] = useState(
+    initialValues?.weight != null ? String(initialValues.weight) : "",
+  );
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
