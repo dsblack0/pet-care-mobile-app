@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { SharedValue } from "react-native-reanimated";
 
 import { getFaceSpec } from "@/components/pet/faceSpecs";
-import { PetFace } from "@/components/pet/PetFace";
+import { PetAvatar } from "@/components/pet/PetAvatar";
 import { colors, fonts } from "@/constants/theme";
 import type { PetMood } from "@/lib/care";
 import type { Pet } from "@/types/firestore";
@@ -26,24 +26,15 @@ type Props = {
 // The pet hero: face on a soft halo with a speech bubble.
 export function PetCard({
   pet,
-  mood,
   line,
   action,
-  scrollY,
-  atBottom,
 }: Props) {
   const { halo } = getFaceSpec(pet.species);
 
   return (
     <View style={styles.hero}>
       <View style={[styles.halo, { backgroundColor: halo }]}>
-        <PetFace
-          species={pet.species}
-          mood={mood}
-          size={FACE_SIZE}
-          scrollY={scrollY}
-          atBottom={atBottom}
-        />
+        <PetAvatar pet={pet} size={FACE_SIZE} />
       </View>
 
       <View style={styles.bubble}>

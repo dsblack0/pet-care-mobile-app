@@ -1,4 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import {
   Image,
   Pressable,
@@ -8,12 +9,14 @@ import {
 } from "react-native";
 
 import { colors, fonts } from "@/constants/theme";
+import { speciesIconName } from "@/constants/species";
 
 type Props = {
   photoUri: string | null;
   emptyLabel: string;
   onPress: () => void;
   disabled?: boolean;
+  species?: string | null;
 };
 
 /** Shared photo picker card for pet and user profile photos. */
@@ -22,6 +25,7 @@ export function PhotoPickerCard({
   emptyLabel,
   onPress,
   disabled = false,
+  species,
 }: Props) {
   return (
     <View style={[styles.card, styles.photoCard]}>
@@ -29,7 +33,15 @@ export function PhotoPickerCard({
         <Image source={{ uri: photoUri }} style={styles.photo} />
       ) : (
         <View style={[styles.photo, styles.photoEmpty]}>
-          <Ionicons name="image-outline" size={30} color={colors.textMuted} />
+          {species ? (
+            <MaterialCommunityIcons
+              name={speciesIconName(species)}
+              size={42}
+              color={colors.primary}
+            />
+          ) : (
+            <Ionicons name="image-outline" size={30} color={colors.textMuted} />
+          )}
           <Text style={styles.photoEmptyText}>{emptyLabel}</Text>
         </View>
       )}

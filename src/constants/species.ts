@@ -13,6 +13,21 @@ export function speciesKey(species: string | null | undefined): SpeciesKey {
   return "other";
 }
 
+export function speciesIconName(
+  species: string | null | undefined,
+): "dog" | "cat" | "rabbit" | "paw" {
+  switch (speciesKey(species)) {
+    case "dog":
+      return "dog";
+    case "cat":
+      return "cat";
+    case "rabbit":
+      return "rabbit";
+    default:
+      return "paw";
+  }
+}
+
 /** Activity types that make sense for each species. Only dogs go on walks. */
 const ACTIVITIES_BY_SPECIES: Record<SpeciesKey, readonly string[]> = {
   dog: ["Walk", "Feed", "Play", "Train", "Groom", "Medication"],

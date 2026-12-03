@@ -118,6 +118,7 @@ export function PetForm({
         emptyLabel="Pet photo"
         onPress={pickPhoto}
         disabled={saving}
+        species={species}
       />
 
       <View>

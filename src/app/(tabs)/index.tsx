@@ -19,7 +19,7 @@ import {
   UpcomingCareCard,
 } from "@/components/home/TodayCard";
 import { WeeklyChallengeCard } from "@/components/home/WeeklyChallengeCard";
-import { PetFace } from "@/components/pet/PetFace";
+import { PetAvatar } from "@/components/pet/PetAvatar";
 import { colors, fonts } from "@/constants/theme";
 import { currentUserId } from "@/lib/auth";
 import { useHomeData } from "@/hooks/useHomeData";
@@ -130,14 +130,7 @@ export default function HomeScreen() {
         leading={
           pet && (
             <Animated.View style={miniFaceStyle}>
-              <PetFace
-                species={pet.species}
-                mood={mood}
-                size={40}
-                scrollY={scrollY}
-                atBottom={atBottom}
-                tappable={false}
-              />
+              <PetAvatar pet={pet} size={40} />
             </Animated.View>
           )
         }
