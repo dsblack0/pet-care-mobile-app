@@ -2,7 +2,9 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import * as ImagePicker from "expo-image-picker";
 import { useState } from "react";
 import {
+  Alert,
   Image,
+  Linking,
   Pressable,
   StyleSheet,
   Text,
@@ -29,14 +31,38 @@ export function MemoryCard({
 }: Props) {
   const [captionHeight, setCaptionHeight] = useState(48);
 
-  const pickPhoto = async () => {
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ["images"],
-      allowsEditing: true,
-      aspect: [4, 3],
-      quality: 0.8,
-    });
-    if (!result.canceled) onPhotoChange(result.assets[0].uri);
+  const [pickingPhoto, setPickingPhoto] = useState(false);
+
+  const pickPhoto = async (source: "camera" | "gallery") => {
+    if (pickingPhoto) return;
+    setPickingPhoto(true);
+    try {
+      if (source === "camera") {
+        const permission = await ImagePicker.requestCameraPermissionsAsync();
+        if (!permission.granted) {
+          Alert.alert("Camera access needed", "Allow camera access to take a memory photo.",
+            permission.canAskAgain ? [{ text: "OK" }] : [
+              { text: "Cancel", style: "cancel" },
+              { text: "Open settings", onPress: () => { void Linking.openSettings().catch(() => Alert.alert("Unable to open settings")); } },
+            ]);
+          return;
+        }
+      }
+      const options: ImagePicker.ImagePickerOptions = {
+        mediaTypes: ["images"],
+        allowsEditing: true,
+        aspect: [4, 3],
+        quality: 0.8,
+      };
+      const result = source === "camera"
+        ? await ImagePicker.launchCameraAsync(options)
+        : await ImagePicker.launchImageLibraryAsync(options);
+      if (!result.canceled && result.assets[0]?.uri) onPhotoChange(result.assets[0].uri);
+    } catch {
+      Alert.alert("Unable to add photo", "Please try again or choose a photo from your gallery.");
+    } finally {
+      setPickingPhoto(false);
+    }
   };
 
   return (
@@ -54,14 +80,20 @@ export function MemoryCard({
           </Pressable>
         </View>
       ) : (
-        <Pressable
-          style={styles.addPhoto}
-          onPress={pickPhoto}
-          accessibilityRole="button"
-        >
-          <Ionicons name="camera" size={22} color={colors.primary} />
-          <Text style={styles.addPhotoText}>Add a photo</Text>
-        </Pressable>
+        <View style={styles.photoActions}>
+          <Pressable style={[styles.addPhoto, pickingPhoto && styles.disabled]}
+            onPress={() => void pickPhoto("camera")} disabled={pickingPhoto}
+            accessibilityRole="button" accessibilityLabel="Take photo">
+            <Ionicons name="camera-outline" size={24} color={colors.primary} />
+            <Text style={styles.addPhotoText}>Take photo</Text>
+          </Pressable>
+          <Pressable style={[styles.addPhoto, pickingPhoto && styles.disabled]}
+            onPress={() => void pickPhoto("gallery")} disabled={pickingPhoto}
+            accessibilityRole="button" accessibilityLabel="Choose photo from gallery">
+            <Ionicons name="images-outline" size={24} color={colors.primary} />
+            <Text style={styles.addPhotoText}>Choose photo</Text>
+          </Pressable>
+        </View>
       )}
       <View style={styles.captionField}>
         <Text style={styles.captionLabel}>Caption</Text>
@@ -92,20 +124,24 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     backgroundColor: colors.surface,
   },
+  photoActions: { flexDirection: "row", gap: 10 },
+  disabled: { opacity: 0.5 },
   addPhoto: {
-    height: 64,
+    flex: 1,
+    minHeight: 84,
+    padding: 8,
     borderRadius: 14,
     borderWidth: 1.5,
     borderStyle: "dashed",
     borderColor: colors.primary,
     backgroundColor: colors.primarySoft,
-    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 8,
+    gap: 6,
   },
   addPhotoText: {
-    fontSize: 16,
+    textAlign: "center",
+    fontSize: 14,
     fontFamily: fonts.subheading,
     color: colors.primary,
   },
