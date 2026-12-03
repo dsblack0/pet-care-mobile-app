@@ -19,7 +19,11 @@ import { PET_SPECIES } from "@/constants/species";
 import { colors, fonts } from "@/constants/theme";
 import type { NewPetInput } from "@/lib/petData";
 
+import type { Pet } from "@/types/firestore";
+import { useImageUrl } from "@/lib/storage";
+
 type Props = {
+  initialPet?: Pet;
   submitLabel: string;
   submitIcon?: ComponentProps<typeof Ionicons>["name"];
   footerHint?: string;
@@ -48,19 +52,21 @@ function toDateString(date: Date): string {
 }
 
 export function PetForm({
+  initialPet,
   submitLabel,
   submitIcon,
   footerHint,
   onSubmit,
 }: Props) {
+  const existingPhoto = useImageUrl(initialPet?.petPhotoPath);
   const [photoUri, setPhotoUri] = useState<string | null>(null);
-  const [name, setName] = useState("");
-  const [species, setSpecies] = useState<(typeof SPECIES)[number] | null>(null);
-  const [breed, setBreed] = useState("");
-  const [age, setAge] = useState("");
-  const [birthday, setBirthday] = useState<Date | null>(null);
-  const [sex, setSex] = useState<(typeof SEXES)[number] | null>(null);
-  const [weight, setWeight] = useState("");
+  const [name, setName] = useState(initialPet?.name ?? "");
+  const [species, setSpecies] = useState<(typeof SPECIES)[number] | null>(initialPet ? (SPECIES.find(s => s === initialPet.species) ?? "Other") : null);
+  const [breed, setBreed] = useState(initialPet?.breed ?? "");
+  const [age, setAge] = useState(initialPet ? String(initialPet.age) : "");
+  const [birthday, setBirthday] = useState<Date | null>(initialPet?.birthday ? new Date(initialPet.birthday + "T00:00:00") : null);
+  const [sex, setSex] = useState<(typeof SEXES)[number] | null>(initialPet?.gender ?? null);
+  const [weight, setWeight] = useState(initialPet?.weight != null ? String(initialPet.weight) : "");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -114,7 +120,7 @@ export function PetForm({
   return (
     <View style={styles.container}>
       <PhotoPickerCard
-        photoUri={photoUri}
+        photoUri={photoUri ?? existingPhoto}
         emptyLabel="Pet photo"
         onPress={pickPhoto}
         disabled={saving}

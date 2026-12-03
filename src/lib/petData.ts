@@ -1,6 +1,8 @@
 // Creating a pet in Firestore. Built with the team's models/pets and models/userPets.
-import { collection, doc, writeBatch, increment } from "firebase/firestore";
+import { collection, doc, writeBatch, increment, updateDoc } from "firebase/firestore";
 
+import { currentUserId } from "@/lib/auth";
+import { getUserPetsForPet } from "@/lib/db";
 import { uploadImage } from "@/lib/storage";
 import { dataVersionStore, selectedPetStore } from "@/lib/store";
 import type { Pet } from "@/types/firestore";
@@ -64,4 +66,17 @@ export async function addPet(
   selectedPetStore.set(petId);
   dataVersionStore.set(dataVersionStore.get() + 1);
   return pet;
+}
+
+export async function editPet(petId: string, input: NewPetInput) {
+  const requireMember = async () => {
+    if (!(await getUserPetsForPet(petId)).some(m => m.userId.id === currentUserId()))
+      throw new Error("You are no longer a member of this family.");
+  };
+  await requireMember();
+  const { localPhotoUri, ...details } = input;
+  const photo = localPhotoUri ? { petPhotoPath: await uploadImage(localPhotoUri, `pets/${petId}.jpg`) } : {};
+  await requireMember();
+  await updateDoc(doc(db, "pets", petId), { ...details, ...photo });
+  dataVersionStore.set(dataVersionStore.get() + 1);
 }

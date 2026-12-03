@@ -12,6 +12,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { PetAvatar } from "@/components/pet/PetAvatar";
 import { HomeHeader } from "@/components/home/HomeHeader";
 import { ProgressBar } from "@/components/home/ProgressBar";
 import { SectionHeader } from "@/components/log/SectionHeader";
@@ -138,9 +139,7 @@ export default function FamilyScreen() {
             <SectionHeader title={`${pet.name}'s Family`} />
             <View style={[styles.card, styles.summary]}>
               <View style={styles.summaryTop}>
-                <View style={styles.summaryIcon}>
-                  <Ionicons name="people" size={24} color={colors.primary} />
-                </View>
+                <PetAvatar pet={pet} size={48} />
                 <View style={styles.flex}>
                   <Text style={styles.summaryTitle}>
                     A shared week with {pet.name}
@@ -165,6 +164,17 @@ export default function FamilyScreen() {
             </View>
           </View>
 
+          <View>
+            <View style={styles.sectionRow}>
+              <SectionHeader title={`${pet.name}'s Details`} />
+              <Pressable onPress={() => router.push("/family/edit-pet")}><Text style={styles.link}><Ionicons name="pencil" size={14} /> Edit</Text></Pressable>
+            </View>
+            <View style={[styles.card, styles.summary]}>
+              {[["Species", pet.species], ["Breed", pet.breed], ["Age", pet.age], ["Birthday", pet.birthday], ["Sex", pet.gender], ["Weight", pet.weight]].filter(([, value]) => value != null && value !== "").map(([label, value]) => (
+                <View key={label} style={styles.sectionRow}><Text style={styles.muted}>{label}</Text><Text style={styles.memberName}>{value}</Text></View>
+              ))}
+            </View>
+          </View>
           <View>
             <SectionHeader
               title="Family members"

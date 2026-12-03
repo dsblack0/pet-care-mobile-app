@@ -49,7 +49,7 @@ export function HomeHeader({
   title,
   showBack,
   switchPet,
-  showProfile,
+  showProfile = true,
 }: Props) {
   const [pickerOpen, setPickerOpen] = useState(false);
   // Pages without the switcher show their own name as a large title.
@@ -93,7 +93,7 @@ export function HomeHeader({
         >
           <Ionicons name="help" size={20} color={colors.primary} />
         </Pressable>
-        {compact ? (
+        {(compact || showProfile) ? (
           <Pressable
             style={styles.circle}
             onPress={() => router.push("/challenges/rewards")}
