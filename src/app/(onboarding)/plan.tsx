@@ -7,7 +7,7 @@ import { OnboardingShell } from "@/components/onboarding/OnboardingShell";
 import { PetFace } from "@/components/pet/PetFace";
 import { colors, fonts } from "@/constants/theme";
 import {
-  finishOnboarding,
+  finishPetSetup,
   onboardingStore,
   type ChallengePlan,
 } from "@/lib/onboardingData";
@@ -30,7 +30,7 @@ export default function OnboardingPlanScreen() {
     setBusy(true);
     setError(null);
     try {
-      await finishOnboarding(plan);
+      await finishPetSetup(plan);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
       setBusy(false);

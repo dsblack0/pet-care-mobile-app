@@ -3,20 +3,22 @@ import { useEffect, useState } from "react";
 
 import { colors } from "@/constants/theme";
 import { sessionStore } from "@/lib/auth";
+import { onboardingStore } from "@/lib/onboardingData";
 import { pendingInvitation } from "@/lib/pendingInvite";
+
+const PET_SETUP_PATHS = [
+  "/invite-family",
+  "/focus",
+  "/pace",
+  "/care-notes",
+  "/plan",
+];
 
 export default function OnboardingLayout() {
   const session = sessionStore.useValue();
+  const { setupMode } = onboardingStore.useValue();
   const pathname = usePathname();
-  const isPetSetup = [
-    "/start",
-    "/pet",
-    "/invite-family",
-    "/focus",
-    "/pace",
-    "/care-notes",
-    "/plan",
-  ].includes(pathname);
+  const isPetSetup = ["/start", "/pet", ...PET_SETUP_PATHS].includes(pathname);
   const checkInvite = isPetSetup && session === "onboarding";
   // The saved invite as last read, with the path it was read for. Only the
   // async callback sets it; a result for another path is ignored below.
@@ -36,13 +38,15 @@ export default function OnboardingLayout() {
   }, [checkInvite, pathname]);
   const inviteToken =
     checkInvite && inviteCheck?.path === pathname ? inviteCheck.token : null;
+  const continuingExistingPetSetup =
+    setupMode === "existingAccount" && PET_SETUP_PATHS.includes(pathname);
 
   // Wait for Firebase's persisted sign-in and family membership lookup.
   if (session === "loading") return null;
 
-  // Existing pet members always land on Home, regardless of a previously
-  // restored onboarding route.
-  if (session === "ready") return <Redirect href="/" />;
+  // Existing members may enter onboarding screens only while adding a pet.
+  if (session === "ready" && !continuingExistingPetSetup)
+    return <Redirect href="/" />;
 
   if (isPetSetup && session === "onboarding") {
     // Keep the stack mounted while the invite check runs. Rendering nothing here
