@@ -95,12 +95,6 @@ On the login screen, use the following existing test account:
 | Password | `Password` |
 | Pet | Loki (dog) |
 
-Enter the password without quotation marks. After signing in, select Loki if the app prompts you to choose a pet.
-
-You can explore the Home page, log memories (including photos), view the Family page and Care Plan, and explore challenges and rewards.
-
-This account uses shared test data. Avoid deleting the account, pet family, or existing memories unless destructive testing has been agreed upon. Keep these credentials within the authorized testing group; remove them before publishing this README publicly.
-
 ## 6. Push notifications and family nudges
 
 **Receiving nudge push notifications is currently supported only on Android devices.** iOS push delivery requires Apple Developer Program access and properly configured Apple Push Notification service (APNs) credentials, which are not available for this project’s current testing setup.
