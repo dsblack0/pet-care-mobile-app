@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import * as Clipboard from "expo-clipboard";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import {
   KeyboardAvoidingView,
@@ -28,6 +28,8 @@ import {
 
 /** Fallback when a custom-scheme link was shared before the app was installed. */
 export default function InviteCodeScreen() {
+  const { fromFamily } = useLocalSearchParams<{ fromFamily?: string }>();
+  const existingMember = fromFamily === "1" && !!auth.currentUser;
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -68,7 +70,7 @@ export default function InviteCodeScreen() {
       }
       router.replace({
         pathname: "/invite/[invitationId]",
-        params: { invitationId: token },
+        params: { invitationId: token, ...(existingMember ? { fromFamily: "1" } : {}) },
       });
     } catch (e) {
       setError(
@@ -133,8 +135,9 @@ export default function InviteCodeScreen() {
 
           <Text style={styles.title}>Join your family’s pet</Text>
           <Text style={styles.subtitle}>
-            Got an invite from your family? Paste the code here. Then sign in
-            with the email address the invite was sent to.
+            {existingMember
+              ? "Paste the invite code sent to your account’s email address."
+              : "Got an invite from your family? Paste the code here. Then sign in with the email address the invite was sent to."}
           </Text>
 
           <View style={styles.form}>

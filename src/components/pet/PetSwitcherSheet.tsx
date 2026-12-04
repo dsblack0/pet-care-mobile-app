@@ -113,7 +113,7 @@ export function PetSwitcherSheet({
               style={[styles.row, styles.addRow]}
               onPress={() => {
                 onClose();
-                router.push("/family/add-pet");
+                router.push("/family/join-family");
               }}
               accessibilityRole="button"
             >
@@ -121,8 +121,8 @@ export function PetSwitcherSheet({
                 <Ionicons name="add" size={22} color={colors.primary} />
               </View>
               <View style={styles.rowText}>
-                <Text style={styles.name}>Add another pet</Text>
-                <Text style={styles.sub}>Start a new pet profile</Text>
+                <Text style={styles.name}>Join or Add a Pet</Text>
+                <Text style={styles.sub}>Add a pet or use an invite code</Text>
               </View>
               <Ionicons
                 name="chevron-forward"

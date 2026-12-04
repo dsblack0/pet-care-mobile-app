@@ -57,7 +57,12 @@ function names(list: string[]): string {
 }
 
 export default function AcceptInviteScreen() {
-  const { invitationId } = useLocalSearchParams<{ invitationId: string }>();
+  const { invitationId, fromFamily } = useLocalSearchParams<{ invitationId: string; fromFamily?: string }>();
+  const existingMember = fromFamily === "1" && !!auth.currentUser;
+  const returnToFamily = async () => {
+    await clearPendingInvitation();
+    router.replace("/family/join-family");
+  };
   const [details, setDetails] = useState<InviteDetails | null>(null);
   const [loading, setLoading] = useState(true);
   const [joining, setJoining] = useState(false);
@@ -84,6 +89,11 @@ export default function AcceptInviteScreen() {
         if (!cancelled) {
           if (d?.state === "wrongEmail") {
             await clearPendingInvitation();
+            if (existingMember) {
+              Alert.alert("Invitation unavailable", WRONG_EMAIL_MESSAGE);
+              router.replace("/family/join-family");
+              return;
+            }
             await signOut();
             Alert.alert("Invitation unavailable", WRONG_EMAIL_MESSAGE, [
               { text: "OK", onPress: () => router.replace("/welcome") },
@@ -101,13 +111,17 @@ export default function AcceptInviteScreen() {
     return () => {
       cancelled = true;
     };
-  }, [invitationId, authRevision]);
+  }, [invitationId, authRevision, existingMember]);
 
   const goHome = (petId?: string) => {
     if (petId) {
       selectedPetStore.set(petId);
       sessionStore.set("ready");
       void clearPendingInvitation();
+    }
+    if (!petId && existingMember) {
+      void returnToFamily();
+      return;
     }
     router.replace(petId ? "/" : "/welcome");
   };
@@ -127,6 +141,11 @@ export default function AcceptInviteScreen() {
         )
       ) {
         await clearPendingInvitation();
+        if (existingMember) {
+          Alert.alert("Invitation unavailable", WRONG_EMAIL_MESSAGE);
+          router.replace("/family/join-family");
+          return;
+        }
         await signOut();
         Alert.alert("Invitation unavailable", WRONG_EMAIL_MESSAGE);
         router.replace("/welcome");
@@ -197,9 +216,10 @@ export default function AcceptInviteScreen() {
         title="We couldn’t find this invite"
         subtitle={error ?? "The link may be wrong, or the invite was removed."}
         button={{
-          label: "Return to welcome",
+          label: existingMember ? "Try another code" : "Return to welcome",
           onPress: () => {
             void (async () => {
+              if (existingMember) { await returnToFamily(); return; }
               await clearPendingInvitation();
               await signOut();
               router.replace("/welcome");
@@ -288,9 +308,10 @@ export default function AcceptInviteScreen() {
         title="This invite is for someone else"
         subtitle={WRONG_EMAIL_MESSAGE}
         button={{
-          label: "Return to welcome",
+          label: existingMember ? "Try another code" : "Return to welcome",
           onPress: () => {
             void (async () => {
+              if (existingMember) { await returnToFamily(); return; }
               await clearPendingInvitation();
               await signOut();
               router.replace("/welcome");

@@ -28,7 +28,6 @@ import { SectionHeader } from "@/components/log/SectionHeader";
 import { PetAvatar } from "@/components/pet/PetAvatar";
 import { colors, fonts } from "@/constants/theme";
 import { initial } from "@/lib/format";
-import { beginExistingAccountPetSetup } from "@/lib/onboardingData";
 import { usePets } from "@/hooks/usePets";
 import {
   fetchProfile,
@@ -489,13 +488,12 @@ export default function ProfileScreen() {
           <Pressable
             style={styles.button}
             onPress={() => {
-              beginExistingAccountPetSetup();
-              router.push("/family/add-pet");
+              router.push("/family/join-family");
             }}
             accessibilityRole="button"
           >
             <Ionicons name="add" size={22} color="#FFFFFF" />
-            <Text style={styles.buttonText}>Add another pet</Text>
+            <Text style={styles.buttonText}>Join or Add a Pet</Text>
           </Pressable>
 
           <View style={[styles.card, styles.settingsRow]}>
