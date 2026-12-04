@@ -8,7 +8,6 @@ export interface NotificationPreferences {
 
 export type UserGender = "male" | "female" | "other";
 
-/** Pawmily is for ages 13 and up, so there is no younger range. */
 export const AGE_RANGES = ["13–17", "18–25", "26–40", "41–60", "60+"] as const;
 export type AgeRange = (typeof AGE_RANGES)[number];
 

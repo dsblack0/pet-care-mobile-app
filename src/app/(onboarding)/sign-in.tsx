@@ -66,6 +66,7 @@ export default function SignInScreen() {
       <View style={[onboardingStyles.card, onboardingStyles.form]}>
         <TextField
           label="Email"
+          required
           value={email}
           onChangeText={setEmail}
           placeholder="you@example.com"
@@ -76,6 +77,7 @@ export default function SignInScreen() {
         />
         <TextField
           label="Password"
+          required
           value={password}
           onChangeText={setPassword}
           placeholder="Your password"

@@ -29,7 +29,7 @@ export function parseAge(value: string): number | null {
   const trimmed = value.trim();
   if (!/^\d+$/.test(trimmed)) return null;
   const age = Number(trimmed);
-  return Number.isSafeInteger(age) && age >= 13 ? age : null;
+  return Number.isSafeInteger(age) && age >= 0 ? age : null;
 }
 
 export function updateSignUpDraft(patch: Partial<SignUpDraft>) {

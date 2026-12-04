@@ -6,6 +6,7 @@ import { ActivityIcon } from "@/components/home/ActivityIcon";
 import { OnboardingShell } from "@/components/onboarding/OnboardingShell";
 import { activitiesFor } from "@/constants/species";
 import { colors, fonts } from "@/constants/theme";
+import { fieldStyles } from "@/components/form/fieldStyles";
 import {
   CHALLENGE_ACTIVITIES,
   onboardingStore,
@@ -43,6 +44,7 @@ export default function OnboardingFocusScreen() {
       disabled={activityTypes.length === 0}
       onPress={() => router.push("/pace")}
     >
+      <Text style={fieldStyles.label}>Challenge focus *</Text>
       <View style={styles.grid}>
         {CHALLENGE_ACTIVITIES.filter((type) =>
           activitiesFor(species).includes(type),

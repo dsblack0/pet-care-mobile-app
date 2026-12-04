@@ -16,6 +16,7 @@ import { useSharedValue } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { BackButton } from "@/components/BackButton";
+import { fieldStyles } from "@/components/form/fieldStyles";
 import { PetFace } from "@/components/pet/PetFace";
 import { colors, fonts } from "@/constants/theme";
 import { auth, createAuthAccount } from "@/lib/auth";
@@ -137,6 +138,7 @@ export default function InviteCodeScreen() {
           </Text>
 
           <View style={styles.form}>
+            <Text style={fieldStyles.label}>Invite code *</Text>
             <View style={[styles.line, !!error && styles.lineError]}>
               <View style={styles.pasteSpacer} />
               <TextInput

@@ -66,7 +66,7 @@ export default function CreateAccountScreen() {
       return;
     }
     if (parseAge(age) === null) {
-      setError("Please enter an age of 13 or older.");
+      setError("Please enter a valid age.");
       return;
     }
     setBusy(true);
@@ -128,6 +128,7 @@ export default function CreateAccountScreen() {
       <View style={[onboardingStyles.card, onboardingStyles.form]}>
         <TextField
           label="Full Name"
+          required
           value={name}
           onChangeText={(value) => updateSignUpDraft({ name: value })}
           placeholder="e.g. Alex"
@@ -136,12 +137,14 @@ export default function CreateAccountScreen() {
         />
         <TextField
           label="Age"
+          required
           value={age}
           onChangeText={(value) => updateSignUpDraft({ age: value })}
           keyboardType="number-pad"
         />
         <TextField
           label="Email"
+          required
           value={accountEmail}
           onChangeText={(value) => updateSignUpDraft({ email: value })}
           editable={!authCreated}
@@ -155,6 +158,7 @@ export default function CreateAccountScreen() {
           <>
             <TextField
               label="Password"
+              required
               value={password}
               onChangeText={(value) => updateSignUpDraft({ password: value })}
               placeholder="At least 6 characters"
@@ -164,6 +168,7 @@ export default function CreateAccountScreen() {
             />
             <TextField
               label="Confirm Password"
+              required
               value={passwordConfirmation}
               onChangeText={setPasswordConfirmation}
               placeholder="Re-enter your password"

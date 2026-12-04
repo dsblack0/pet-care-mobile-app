@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSharedValue } from "react-native-reanimated";
 
 import { OnboardingShell } from "@/components/onboarding/OnboardingShell";
+import { fieldStyles } from "@/components/form/fieldStyles";
 import { PetFace } from "@/components/pet/PetFace";
 import { colors, fonts } from "@/constants/theme";
 import {
@@ -69,6 +70,7 @@ export default function OnboardingPlanScreen() {
       busy={busy}
       error={error}
     >
+      <Text style={fieldStyles.label}>Challenge plan *</Text>
       <PlanCard
         selected={challengePlan === "plus"}
         onPress={() => setPlan("plus")}

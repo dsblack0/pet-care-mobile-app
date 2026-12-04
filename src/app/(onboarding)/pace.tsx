@@ -7,6 +7,7 @@ import {
   onboardingStyles,
 } from "@/components/onboarding/OnboardingShell";
 import { colors, fonts } from "@/constants/theme";
+import { fieldStyles } from "@/components/form/fieldStyles";
 import { onboardingStore, updateAnswers } from "@/lib/onboardingData";
 
 const MIN = 1;
@@ -40,6 +41,7 @@ export default function OnboardingPaceScreen() {
       buttonLabel="Continue"
       onPress={() => router.push("/care-notes")}
     >
+      <Text style={fieldStyles.label}>Weekly pace *</Text>
       <View style={[onboardingStyles.card, styles.card]}>
         <View style={styles.stepper}>
           <StepButton

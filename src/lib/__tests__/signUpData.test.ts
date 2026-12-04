@@ -12,13 +12,14 @@ beforeEach(() => {
 });
 
 describe("signup age", () => {
-  it("accepts whole-number ages from 13 upward", () => {
+  it("accepts whole-number ages", () => {
+    expect(parseAge(" 12 ")).toBe(12);
     expect(parseAge(" 13 ")).toBe(13);
     expect(parseAge("42")).toBe(42);
   });
 
-  it("rejects underage and non-integer input", () => {
-    expect(parseAge("12")).toBeNull();
+  it("rejects negative and non-integer input", () => {
+    expect(parseAge("-1")).toBeNull();
     expect(parseAge("18.5")).toBeNull();
     expect(parseAge("")).toBeNull();
   });
@@ -27,7 +28,7 @@ describe("signup age", () => {
     updateSignUpDraft({
       name: "Alex",
       email: "ALEX@example.com",
-      age: "12",
+      age: "-1",
     });
     expect(getStagedUserProfile()).toBeNull();
 

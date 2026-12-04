@@ -135,7 +135,7 @@ export function PetForm({
   return (
     <View style={styles.container}>
       <PhotoPickerCard
-        photoUri={photoUri ?? existingPhoto}
+        photoUri={photoUri}
         emptyLabel="Pet photo"
         onPress={pickPhoto}
         disabled={saving}
