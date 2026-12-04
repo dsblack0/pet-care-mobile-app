@@ -12,6 +12,8 @@ Pawmily is a React Native mobile app built with Expo and Firebase for families t
 
 Use an Expo development build rather than Expo Go. The project includes native modules such as MapLibre and Expo Dev Client.
 
+**A development build is required to test the full Log a Walk feature**, including GPS route recording, background location tracking, and the interactive route map. Expo Go is not sufficient for testing this functionality. Manually logging a walk as a memory is not the same as testing GPS walk recording. Use a physical device with the required location permissions for real-world route testing.
+
 ## 2. Install dependencies
 
 Open a terminal in the project root (the folder containing `package.json` and `eas.json`). Run:
@@ -99,7 +101,15 @@ You can explore the Home page, log memories (including photos), view the Family 
 
 This account uses shared test data. Avoid deleting the account, pet family, or existing memories unless destructive testing has been agreed upon. Keep these credentials within the authorized testing group; remove them before publishing this README publicly.
 
-## 6. Troubleshooting
+## 6. Push notifications and family nudges
+
+**Receiving nudge push notifications is currently supported only on Android devices.** iOS push delivery requires Apple Developer Program access and properly configured Apple Push Notification service (APNs) credentials, which are not available for this project’s current testing setup.
+
+- Android testers should allow notification permissions to receive nudge reminders from other family members. Use a physical device with the development build installed.
+- iOS testers are highly encouraged to disable push notifications in their device settings (Settings → Notifications → Pawmily, if listed). Enabling them does not make iOS nudge delivery available.
+- iOS users can still send nudges to family members using supported Android devices. Other app features do not depend on successful push registration.
+
+## 7. Troubleshooting
 
 | Issue | Suggested fix |
 | --- | --- |
@@ -108,9 +118,11 @@ This account uses shared test data. Avoid deleting the account, pet family, or e
 | Missing native module or incompatible build | Rebuild and reinstall the development client. |
 | EAS access denied | Ask the project maintainer for access to the Pawmily Expo project. |
 | Login fails | Check the email, password, internet connection and Firebase configuration. |
+| GPS walk recording or route map unavailable | Install a compatible development build (not Expo Go) and grant location permissions. |
+| Nudge notifications not received on iOS | iOS push delivery is not configured; use Android to test receiving nudges. |
 | Camera or location unavailable | Grant the requested permissions in device settings; use a physical device for camera testing. |
 
-## 7. Optional development checks
+## 8. Optional development checks
 
 ```bash
 npx tsc --noEmit
