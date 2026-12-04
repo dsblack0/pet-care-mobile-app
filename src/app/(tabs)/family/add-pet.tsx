@@ -11,11 +11,15 @@ import { HomeHeader } from "@/components/home/HomeHeader";
 import { PetForm } from "@/components/pet/PetForm";
 import { colors } from "@/constants/theme";
 import { usePets } from "@/hooks/usePets";
-import { createExistingAccountPet } from "@/lib/onboardingData";
+import {
+  onboardingStore,
+  stageExistingAccountPet,
+} from "@/lib/onboardingData";
 import { selectedPetStore } from "@/lib/store";
 
 export default function AddPetScreen() {
   const { pets, pet } = usePets();
+  const { petInput } = onboardingStore.useValue();
 
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
@@ -37,12 +41,13 @@ export default function AddPetScreen() {
         >
 
           <PetForm
-            submitLabel="Add pet"
-            submitIcon="add"
-            footerHint="Next, invite family, choose challenge preferences, and add care notes for this pet."
+            key={petInput?.name ?? "new-pet"}
+            submitLabel="Continue"
+            footerHint="Your pet is saved after you finish challenge preferences."
+            initialValues={petInput ?? undefined}
             onSubmit={async (input) => {
-              await createExistingAccountPet(input);
-              router.replace("/invite-family");
+              stageExistingAccountPet(input);
+              router.push("/focus");
             }}
           />
         </ScrollView>

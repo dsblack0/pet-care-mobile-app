@@ -5,6 +5,18 @@ import { colors } from "@/constants/theme";
 import { sessionStore } from "@/lib/auth";
 import { onboardingStore } from "@/lib/onboardingData";
 import { pendingInvitation } from "@/lib/pendingInvite";
+import { parseAge, signUpDraftStore } from "@/lib/signUpData";
+
+const PREFERENCE_SETUP_PATHS = ["/focus", "/pace", "/care-notes", "/plan"];
+const EXISTING_PET_SETUP_PATHS = [...PREFERENCE_SETUP_PATHS, "/invite-family"];
+const ONBOARDING_PATHS = [
+  "/welcome",
+  "/sign-in",
+  "/create-account",
+  "/start",
+  "/pet",
+  ...EXISTING_PET_SETUP_PATHS,
+];
 
 const PET_SETUP_PATHS = [
   "/invite-family",
@@ -16,9 +28,13 @@ const PET_SETUP_PATHS = [
 
 export default function OnboardingLayout() {
   const session = sessionStore.useValue();
-  const { setupMode } = onboardingStore.useValue();
+  const { setupMode, setupComplete } = onboardingStore.useValue();
   const pathname = usePathname();
-  const isPetSetup = ["/start", "/pet", ...PET_SETUP_PATHS].includes(pathname);
+  const isPetSetup = [
+    "/start",
+    "/pet",
+    ...EXISTING_PET_SETUP_PATHS,
+  ].includes(pathname);
   const checkInvite = isPetSetup && session === "onboarding";
   // The saved invite as last read, with the path it was read for. Only the
   // async callback sets it; a result for another path is ignored below.
@@ -38,15 +54,26 @@ export default function OnboardingLayout() {
   }, [checkInvite, pathname]);
   const inviteToken =
     checkInvite && inviteCheck?.path === pathname ? inviteCheck.token : null;
-  const continuingExistingPetSetup =
-    setupMode === "existingAccount" && PET_SETUP_PATHS.includes(pathname);
+  const addingPetToExistingAccount =
+    setupMode === "existingAccount" &&
+    EXISTING_PET_SETUP_PATHS.includes(pathname);
+  const isOnboardingPath = ONBOARDING_PATHS.includes(pathname);
 
   // Wait for Firebase's persisted sign-in and family membership lookup.
   if (session === "loading") return null;
 
-  // Existing members may enter onboarding screens only while adding a pet.
-  if (session === "ready" && !continuingExistingPetSetup)
+  // Existing members can enter these screens only while adding a pet.
+  if (session === "ready" && isOnboardingPath && !addingPetToExistingAccount)
     return <Redirect href="/" />;
+
+  if (
+    setupComplete &&
+    PREFERENCE_SETUP_PATHS.includes(pathname)
+  )
+    return <Redirect href="/invite-family" />;
+
+  if (pathname === "/invite-family" && !setupComplete)
+    return <Redirect href="/plan" />;
 
   if (isPetSetup && session === "onboarding") {
     // Keep the stack mounted while the invite check runs. Rendering nothing here
@@ -66,8 +93,35 @@ export default function OnboardingLayout() {
   // reload. Only check this group's own steps: this layout stays mounted under
   // screens outside it (like /invite-code), and redirecting there would bounce
   // the user back to Welcome.
-  const protectedPaths = ["/about-you", "/start", "/pet", "/invite-family", "/focus", "/pace", "/care-notes", "/plan"];
-  if (session === "signedOut" && protectedPaths.includes(pathname)) {
+  const protectedPaths = [
+    "/start",
+    "/pet",
+    "/invite-family",
+    "/focus",
+    "/pace",
+    "/care-notes",
+    "/plan",
+  ];
+  const signUpDraft = signUpDraftStore.get();
+  const hasSignUpCredentials = Boolean(
+    signUpDraft.name.trim() &&
+      signUpDraft.email.trim() &&
+      signUpDraft.password,
+  );
+  const hasCompletedSignUpDetails =
+    hasSignUpCredentials && parseAge(signUpDraft.age) !== null;
+  const signedOutSetupPaths = [
+    "/start",
+    "/pet",
+    ...PREFERENCE_SETUP_PATHS,
+  ];
+  const canContinueSignedOut =
+    hasCompletedSignUpDetails && signedOutSetupPaths.includes(pathname);
+  if (
+    session === "signedOut" &&
+    protectedPaths.includes(pathname) &&
+    !canContinueSignedOut
+  ) {
     return <Redirect href="/welcome" />;
   }
 
@@ -81,7 +135,6 @@ export default function OnboardingLayout() {
       <Stack.Screen name="welcome" />
       <Stack.Screen name="sign-in" />
       <Stack.Screen name="create-account" />
-      <Stack.Screen name="about-you" options={{ gestureEnabled: false }} />
       <Stack.Screen name="start" options={{ gestureEnabled: false }} />
       <Stack.Screen name="pet" options={{ gestureEnabled: false }} />
       <Stack.Screen name="invite-family" options={{ gestureEnabled: false }} />

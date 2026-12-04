@@ -13,17 +13,21 @@ import {
 import { colors, fonts } from "@/constants/theme";
 import { currentUserId } from "@/lib/auth";
 import { sendInvite } from "@/lib/inviteData";
-import { onboardingStore } from "@/lib/onboardingData";
+import { completePetSetup, onboardingStore } from "@/lib/onboardingData";
 
 export default function OnboardingFamilyScreen() {
-  const { petId, petName } = onboardingStore.useValue();
+  const { petId, petName, setupComplete } = onboardingStore.useValue();
   const [email, setEmail] = useState("");
   const [invited, setInvited] = useState<{ email: string; code: string }[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
 
   const invite = async () => {
-    if (!petId || sending) return;
+    if (sending) return;
+    if (!petId || !setupComplete) {
+      setError("Finish pet preferences before inviting family.");
+      return;
+    }
     setSending(true);
     setError(null);
     try {
@@ -33,6 +37,7 @@ export default function OnboardingFamilyScreen() {
           ...list,
           { email: email.trim().toLowerCase(), code: result.token },
         ]);
+        setError(result.shareError ?? null);
         setEmail("");
       } else {
         setError(result.error);
@@ -44,14 +49,30 @@ export default function OnboardingFamilyScreen() {
     }
   };
 
+  const copyInviteCode = async (code: string) => {
+    try {
+      await Clipboard.setStringAsync(code);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not copy invite code.");
+    }
+  };
+
+  const finish = () => {
+    if (!petId || !setupComplete) {
+      setError("Finish pet preferences before continuing.");
+      return;
+    }
+    completePetSetup();
+    router.replace("/");
+  };
+
   return (
     <OnboardingShell
-      step={2}
       canGoBack={false}
-      title={`Who else helps with ${petName || "your pet"}?`}
-      subtitle="Invite the people who share the care. Challenges work best when everyone can join in."
+      title={`Invite family to ${petName || "your pet"}`}
+      subtitle="Your pet’s challenge setup is saved. Invite the people who share the care."
       buttonLabel={invited.length ? "Continue" : "Skip for now"}
-      onPress={() => router.push("/focus")}
+      onPress={finish}
       error={error}
     >
       <View style={onboardingStyles.card}>
@@ -81,7 +102,7 @@ export default function OnboardingFamilyScreen() {
           </Pressable>
         </View>
         <Text style={styles.hint}>
-          Share the invite code with them. It expires in 7 days.
+          Share the code with the invited email address. Codes expire in 7 days.
         </Text>
       </View>
 
@@ -103,7 +124,7 @@ export default function OnboardingFamilyScreen() {
                 </Text>
                 <Pressable
                   style={styles.copyCodeButton}
-                  onPress={() => void Clipboard.setStringAsync(code)}
+                  onPress={() => void copyInviteCode(code)}
                   accessibilityRole="button"
                   accessibilityLabel={`Copy invite code for ${address}`}
                   hitSlop={8}

@@ -160,7 +160,7 @@ describe('sendInvite', () => {
     expect(inviteMember).not.toHaveBeenCalled();
   });
 
-  it('creates the invite and shares its code', async () => {
+  it('creates the invite and opens the code-only share sheet', async () => {
     signIn({ uid: 'alex', email: 'alex@example.com', emailVerified: true });
     jest.mocked(inviteMember).mockResolvedValue({
       invitationId: 'inv1',
@@ -171,6 +171,24 @@ describe('sendInvite', () => {
     expect(await sendInvite('milo', 'alex', 'emma@example.com')).toEqual({ ok: true, token: TOKEN });
     expect(inviteMember).toHaveBeenCalledWith('milo', 'emma@example.com');
     expect(shareInvitation).toHaveBeenCalledWith(TOKEN);
+  });
+
+  it('still returns the invitation code when sharing fails', async () => {
+    signIn({ uid: 'alex', email: 'alex@example.com', emailVerified: true });
+    jest.mocked(inviteMember).mockResolvedValue({
+      invitationId: 'inv1',
+      token: TOKEN,
+      expiresAt: Date.now() + 7 * DAY,
+    });
+    jest.mocked(shareInvitation).mockRejectedValueOnce(
+      new Error('Share unavailable.'),
+    );
+
+    await expect(sendInvite('milo', 'alex', 'emma@example.com')).resolves.toEqual({
+      ok: true,
+      token: TOKEN,
+      shareError: 'Share unavailable.',
+    });
   });
 
   it('passes on the error message when creating fails', async () => {

@@ -31,7 +31,7 @@ export interface User {
   email: string;
   age: number | null;
   gender: UserGender | null;
-  /** Set on the About you step. Missing on older accounts. */
+  /** Legacy signup age group; new profiles store the user's exact age. */
   ageRange?: AgeRange | null;
   interests?: Interest[];
   joinedAt: Timestamp;

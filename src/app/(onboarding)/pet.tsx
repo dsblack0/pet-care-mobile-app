@@ -2,9 +2,11 @@ import { router } from "expo-router";
 
 import { OnboardingShell } from "@/components/onboarding/OnboardingShell";
 import { PetForm } from "@/components/pet/PetForm";
-import { createOnboardingPet } from "@/lib/onboardingData";
+import { onboardingStore, stageOnboardingPet } from "@/lib/onboardingData";
 
 export default function OnboardingPetScreen() {
+  const { petInput } = onboardingStore.useValue();
+
   return (
     <OnboardingShell
       step={1}
@@ -12,11 +14,13 @@ export default function OnboardingPetScreen() {
       subtitle="Tell us about your pet. Their challenges are built around them."
     >
       <PetForm
+        key={petInput?.name ?? "new-pet"}
         submitLabel="Continue"
-        footerHint="You can add more pets later from your profile."
+        footerHint="Your pet is saved after you finish challenge preferences."
+        initialValues={petInput ?? undefined}
         onSubmit={async (input) => {
-          await createOnboardingPet(input);
-          router.replace("/invite-family");
+          stageOnboardingPet(input);
+          router.push("/focus");
         }}
       />
     </OnboardingShell>

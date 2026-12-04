@@ -9,11 +9,11 @@ import {
 } from "@/components/onboarding/OnboardingShell";
 import { colors, fonts } from "@/constants/theme";
 
-/** After About you: set up a new pet, or join one the family already added. */
+/** After account creation: set up a new pet, or join one the family already added. */
 export default function StartScreen() {
   return (
     <OnboardingShell
-      backFallback="/about-you"
+      backFallback="/create-account"
       title="How are you joining?"
       subtitle="Start fresh with your own pet, or join a pet your family already added."
     >
@@ -23,7 +23,7 @@ export default function StartScreen() {
           tint={colors.peach}
           iconColor={colors.openText}
           title="Add my pet"
-          body="Set up your pet’s profile, then invite your family."
+          body="Set up your pet, choose challenge preferences, then invite your family."
           onPress={() => router.push("/pet")}
         />
         <Choice

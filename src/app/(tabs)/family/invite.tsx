@@ -32,7 +32,6 @@ export default function InviteScreen() {
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
-  const [latestCode, setLatestCode] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [resent, setResent] = useState<string[]>([]);
 
@@ -62,7 +61,7 @@ export default function InviteScreen() {
     setSending(false);
     if (result.ok) {
       setSentTo(email.trim());
-      setLatestCode(result.token);
+      setError(result.shareError ?? null);
       setEmail("");
     } else {
       setError(result.error);
@@ -70,9 +69,17 @@ export default function InviteScreen() {
   };
 
   const resend = async (id: string) => {
-    const token = await resendInvite(id);
+    const result = await resendInvite(id);
     setResent((cur) => [...cur, id]);
-    return token;
+    if (result.shareError) setError(result.shareError);
+  };
+
+  const copyInviteCode = async (invitationId: string) => {
+    try {
+      await Clipboard.setStringAsync(invitationId);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not copy invite code.");
+    }
   };
 
   return (
@@ -130,25 +137,6 @@ export default function InviteScreen() {
               </Text>
             )}
 
-            {latestCode && (
-              <View style={{ gap: 8 }}>
-                <Text selectable style={styles.codeText}>
-                  Invite code: {latestCode}
-                </Text>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => void Clipboard.setStringAsync(latestCode)}
-                  style={styles.copyButton}
-                >
-                  <Ionicons
-                    name="copy-outline"
-                    size={18}
-                    color={colors.primary}
-                  />
-                  <Text style={styles.codeText}>Copy code</Text>
-                </Pressable>
-              </View>
-            )}
             <Pressable
               style={[
                 styles.button,
@@ -206,19 +194,33 @@ export default function InviteScreen() {
                       </Text>
                     </View>
                     <Pressable
-                      onPress={async () => {
-                        const token = await resend(inv.invitationId);
-                        setLatestCode(token);
-                      }}
+                      onPress={() => void copyInviteCode(inv.invitationId)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Copy invite code for ${inv.toEmailAddress}`}
+                      hitSlop={8}
+                      style={styles.copyIconButton}
+                    >
+                      <Ionicons
+                        name="copy-outline"
+                        size={18}
+                        color={colors.primary}
+                      />
+                    </Pressable>
+                    <View style={styles.pendingBadge}>
+                      <Text style={styles.pendingText}>Pending</Text>
+                    </View>
+                    <Pressable
+                      onPress={() => resend(inv.invitationId)}
                       disabled={wasResent}
                       accessibilityRole="button"
                       accessibilityLabel={`Generate and share a replacement invite code for ${inv.toEmailAddress}`}
+                      hitSlop={8}
                     >
-                      <Text
-                        style={[styles.resend, wasResent && styles.resendDone]}
-                      >
-                        {wasResent ? "Code ready" : "New code"}
-                      </Text>
+                      <Ionicons
+                        name="refresh-outline"
+                        size={18}
+                        color={wasResent ? colors.textMuted : colors.primary}
+                      />
                     </Pressable>
                   </View>
                 );
@@ -233,13 +235,6 @@ export default function InviteScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
-  copyButton: {
-    flexDirection: "row",
-    gap: 8,
-    alignItems: "center",
-    padding: 12,
-  },
-  codeText: { color: colors.primary, fontFamily: fonts.subheading },
   flex: { flex: 1 },
   content: { padding: 20, paddingTop: 12, gap: 28, paddingBottom: 40 },
   form: { gap: 8 },
@@ -309,6 +304,21 @@ const styles = StyleSheet.create({
   },
   email: { fontSize: 16, fontFamily: fonts.subheading, color: colors.text },
   meta: { fontSize: 13, color: colors.textMuted },
-  resend: { fontSize: 15, fontFamily: fonts.subheading, color: colors.primary },
-  resendDone: { color: colors.textMuted },
+  copyIconButton: {
+    width: 32,
+    height: 32,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  pendingBadge: {
+    backgroundColor: colors.openBg,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 10,
+  },
+  pendingText: {
+    fontSize: 12,
+    fontFamily: fonts.subheading,
+    color: colors.openText,
+  },
 });

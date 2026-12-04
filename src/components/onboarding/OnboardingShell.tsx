@@ -17,7 +17,7 @@ import { BackButton } from "@/components/BackButton";
 import { ProgressBar } from "@/components/home/ProgressBar";
 import { colors, fonts } from "@/constants/theme";
 
-/** Numbered steps cover pet setup only: pet, family, focus, pace, care notes. */
+/** Numbered steps cover pet and preference setup: pet, focus, pace, notes, plan. */
 export const ONBOARDING_STEPS = 5;
 
 type Props = {
@@ -25,6 +25,8 @@ type Props = {
   step?: number;
   /** Hide back once going back would redo a saved step. */
   canGoBack?: boolean;
+  /** Always return to this route instead of using the navigation history. */
+  backTo?: Href;
   /** Where back goes when there is no history, e.g. after reopening the app. */
   backFallback?: Href;
   title: string;
@@ -45,6 +47,7 @@ type Props = {
 export function OnboardingShell({
   step,
   canGoBack = true,
+  backTo,
   backFallback,
   title,
   subtitle,
@@ -59,9 +62,10 @@ export function OnboardingShell({
 }: Props) {
   const inactive = busy || disabled;
   const hasHistory = router.canGoBack();
-  const showBack = canGoBack && (hasHistory || !!backFallback);
+  const showBack = canGoBack && (hasHistory || !!backTo || !!backFallback);
   const goBack = () => {
-    if (hasHistory) router.back();
+    if (backTo) router.replace(backTo);
+    else if (hasHistory) router.back();
     else if (backFallback) router.replace(backFallback);
   };
   return (

@@ -23,7 +23,7 @@ import type { Pet } from "@/types/firestore";
 import { useImageUrl } from "@/lib/storage";
 
 type Props = {
-  initialPet?: Pet;
+  initialValues?: NewPetInput;
   submitLabel: string;
   submitIcon?: ComponentProps<typeof Ionicons>["name"];
   footerHint?: string;
@@ -52,21 +52,36 @@ function toDateString(date: Date): string {
 }
 
 export function PetForm({
-  initialPet,
+  initialValues,
   submitLabel,
   submitIcon,
   footerHint,
   onSubmit,
 }: Props) {
-  const existingPhoto = useImageUrl(initialPet?.petPhotoPath);
-  const [photoUri, setPhotoUri] = useState<string | null>(null);
-  const [name, setName] = useState(initialPet?.name ?? "");
-  const [species, setSpecies] = useState<(typeof SPECIES)[number] | null>(initialPet ? (SPECIES.find(s => s === initialPet.species) ?? "Other") : null);
-  const [breed, setBreed] = useState(initialPet?.breed ?? "");
-  const [age, setAge] = useState(initialPet ? String(initialPet.age) : "");
-  const [birthday, setBirthday] = useState<Date | null>(initialPet?.birthday ? new Date(initialPet.birthday + "T00:00:00") : null);
-  const [sex, setSex] = useState<(typeof SEXES)[number] | null>(initialPet?.gender ?? null);
-  const [weight, setWeight] = useState(initialPet?.weight != null ? String(initialPet.weight) : "");
+  const [photoUri, setPhotoUri] = useState<string | null>(
+    initialValues?.localPhotoUri ?? null,
+  );
+  const [name, setName] = useState(initialValues?.name ?? "");
+  const [species, setSpecies] = useState<(typeof SPECIES)[number] | null>(
+    initialValues?.species
+      ? SPECIES.find((item) => item === initialValues.species) ?? "Other"
+      : null,
+  );
+  const [breed, setBreed] = useState(initialValues?.breed ?? "");
+  const [age, setAge] = useState(
+    initialValues?.age != null ? String(initialValues.age) : "",
+  );
+  const [birthday, setBirthday] = useState<Date | null>(
+    initialValues?.birthday
+      ? new Date(`${initialValues.birthday}T00:00:00`)
+      : null,
+  );
+  const [sex, setSex] = useState<(typeof SEXES)[number] | null>(
+    initialValues?.gender ?? null,
+  );
+  const [weight, setWeight] = useState(
+    initialValues?.weight != null ? String(initialValues.weight) : "",
+  );
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
