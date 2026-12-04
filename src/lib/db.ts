@@ -24,7 +24,7 @@ import type {
   User,
   UserPet,
 } from "@/types/firestore";
-import type { UserGender } from "../../models/users";
+import { AGE_RANGES, INTERESTS, type UserGender } from "../../models/users";
 import { db } from "../../firebaseConfig";
 
 export const petRef = (id: string) => doc(db, "pets", id);
@@ -77,6 +77,10 @@ function toUser(id: string, d: DocumentData): User {
     profilePhotoPath: storagePath(d.profilePhotoPath),
     numberOfPets: num(d.numberOfPets),
     notifications: { email: !!n?.email, text: !!n?.text, push: !!n?.push },
+    ageRange: AGE_RANGES.find((r) => r === d.ageRange) ?? null,
+    interests: Array.isArray(d.interests)
+      ? INTERESTS.filter((i) => d.interests.includes(i))
+      : [],
   };
 }
 
