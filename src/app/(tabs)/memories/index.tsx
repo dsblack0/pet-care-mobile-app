@@ -43,13 +43,15 @@ export default function MemoriesScreen() {
   const [filter, setFilter] = useState<string | null>(null);
   const [ownershipFilter, setOwnershipFilter] = useState<"all" | "mine" | "tagged">("all");
   const petId = pet?.petId;
-  const [collageAccess, setCollageAccess] = useState<{petId: string; version: typeof dataVersion} | null>(null);
+  // Keep the last answer while rechecking, so the buttons don't jump on every visit.
+  const [collageAccess, setCollageAccess] = useState<{petId: string; ok: boolean} | null>(null);
   useFocusEffect(useCallback(() => {
     let active = true;
-    setCollageAccess(null);
     if (petId) canCreateCollage(petId).then(ok => {
-      if (active && ok) setCollageAccess({petId, version: dataVersion});
-    }).catch(() => {});
+      if (active) setCollageAccess({petId, ok});
+    }).catch(() => {
+      if (active) setCollageAccess({petId, ok: false});
+    });
     return () => { active = false; };
   }, [petId, dataVersion]));
 
@@ -58,7 +60,8 @@ export default function MemoriesScreen() {
     (async () => setPage(await fetchMemoriesPage(petId)))();
   }, [petId, dataVersion]);
 
-  const collageUnlocked = !!petId && collageAccess?.petId === petId && collageAccess.version === dataVersion;
+  const collageKnown = !!petId && collageAccess?.petId === petId;
+  const collageUnlocked = collageKnown && !!collageAccess?.ok;
 
   const selectPet = (id: string) => {
     selectedPetStore.set(id);
@@ -90,7 +93,8 @@ export default function MemoriesScreen() {
         eyebrow="Memories"
         compact
       />
-      {pet && page && (
+      {/* Wait for the collage check too, so the buttons appear in their final layout. */}
+      {pet && page && collageKnown && (
         <ScrollView contentContainerStyle={styles.content}>
           <View style={styles.actions}>
             <Pressable
