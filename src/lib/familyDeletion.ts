@@ -1,13 +1,15 @@
+import { clearSignUpDraft } from "@/lib/signUpData";
+import { resetOnboardingAfterDeletion } from "@/lib/onboardingData";
 import { dayKey } from "@/lib/carePlan";
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { deleteUser, EmailAuthProvider, reauthenticateWithCredential } from 'firebase/auth';
+import { deleteUser, signOut as firebaseSignOut, EmailAuthProvider, reauthenticateWithCredential } from 'firebase/auth';
 import { collection, doc, getDocs, getDoc, query, where, writeBatch, runTransaction, type DocumentReference } from 'firebase/firestore';
 import { db } from '../../firebaseConfig';
 import { auth, currentUserId, sessionStore } from '@/lib/auth';
 import { getUserPetsForPet, getUserPetsForUser, petRef, userRef } from '@/lib/db';
 import { deleteMemory } from '@/lib/deleteMemory';
 import { fetchPetsForUser } from '@/lib/homeData';
-import { dataVersionStore, selectedPetStore, logFeedbackStore } from '@/lib/store';
+import { accountDeletionStore, dataVersionStore, selectedPetStore, logFeedbackStore } from '@/lib/store';
 import { readWalk, pauseWalk, writeWalk } from '@/lib/walkSession';
 
 const rows = (name: string, field: string, value: unknown) => getDocs(query(collection(db, name), where(field, '==', value)));
@@ -108,32 +110,40 @@ export async function deleteAccount(password:string,confirmation:string) {
   const user=auth.currentUser;
   if(!user?.email || confirmation!=='DELETE') throw Error('Confirm account deletion first.');
   const uid=user.uid;
-  await reauthenticateWithCredential(user,EmailAuthProvider.credential(user.email,password));
-  const owned=await getUserPetsForUser(uid);
-  for(const petId of new Set(owned.filter(l=>l.role==='owner').map(l=>l.petId.id))) {
-    const pet=await getDoc(petRef(petId));
-    if(!pet.exists()) throw Error('An owned pet record is missing. Account deletion cannot continue.');
-    await deletePetFamily(petId,pet.data().name);
+  accountDeletionStore.set(true);
+  try {
+    await reauthenticateWithCredential(user,EmailAuthProvider.credential(user.email,password));
+    const owned=await getUserPetsForUser(uid);
+    for(const petId of new Set(owned.filter(l=>l.role==='owner').map(l=>l.petId.id))) {
+      const pet=await getDoc(petRef(petId));
+      if(!pet.exists()) throw Error('An owned pet record is missing. Account deletion cannot continue.');
+      await deletePetFamily(petId,pet.data().name);
+    }
+    const links=await getUserPetsForUser(uid);
+    if(links.some(l=>l.role==='owner')) throw Error('An owned family remains. Please retry account deletion.');
+    const authored=await rows('memories','createdBy',userRef(uid));
+    for(const memory of authored.docs) {
+      const petId=memory.data().petId.id;
+      // Recaps containing a deleted memory may contain its exported picture.
+      const recaps=await getDocs(query(collection(db,'recaps'),where('memoriesUsed','array-contains',memory.ref)));
+      await erase(recaps.docs.map(r=>r.ref));
+      await deleteMemory(petId,memory.id);
+    }
+    for(const petId of new Set(links.map(l=>l.petId.id))) await unlink(petId,uid,false);
+    // Keep other authors' memories and historical participant references intact.
+    const related=await Promise.all([rows('invitations','senderId',userRef(uid)),rows('invitations','toEmailAddress',user.email.toLowerCase()),rows('nudges','senderId',userRef(uid)),rows('nudges','recipientId',userRef(uid)),rows('recaps','createdBy',userRef(uid)),rows('pushTokens','userId',userRef(uid)),getDocs(collection(db,'users',uid,'pushDevices'))]);
+    await erase(related.flatMap(s=>s.docs.map(d=>d.ref)));
+    await clearLocal(uid);
+    const cooldowns=await getDocs(collection(db,'nudgeCooldowns'));
+    await erase(cooldowns.docs.filter(d=>d.id.split('_').slice(1).includes(uid)).map(d=>d.ref));
+    await reauthenticateWithCredential(user,EmailAuthProvider.credential(user.email,password));
+    await erase([userRef(uid)]);
+    await deleteUser(user);
+    await firebaseSignOut(auth);
+    clearSignUpDraft();
+    resetOnboardingAfterDeletion();
+    selectedPetStore.set(null); sessionStore.set('signedOut');
+  } finally {
+    accountDeletionStore.set(false);
   }
-  const links=await getUserPetsForUser(uid);
-  if(links.some(l=>l.role==='owner')) throw Error('An owned family remains. Please retry account deletion.');
-  const authored=await rows('memories','createdBy',userRef(uid));
-  for(const memory of authored.docs) {
-    const petId=memory.data().petId.id;
-    // Recaps containing a deleted memory may contain its exported picture.
-    const recaps=await getDocs(query(collection(db,'recaps'),where('memoriesUsed','array-contains',memory.ref)));
-    await erase(recaps.docs.map(r=>r.ref));
-    await deleteMemory(petId,memory.id);
-  }
-  for(const petId of new Set(links.map(l=>l.petId.id))) await unlink(petId,uid,false);
-  // Keep other authors' memories and historical participant references intact.
-  const related=await Promise.all([rows('invitations','senderId',userRef(uid)),rows('invitations','toEmailAddress',user.email.toLowerCase()),rows('nudges','senderId',userRef(uid)),rows('nudges','recipientId',userRef(uid)),rows('recaps','createdBy',userRef(uid)),rows('pushTokens','userId',userRef(uid)),getDocs(collection(db,'users',uid,'pushDevices'))]);
-  await erase(related.flatMap(s=>s.docs.map(d=>d.ref)));
-  await clearLocal(uid);
-  const cooldowns=await getDocs(collection(db,'nudgeCooldowns'));
-  await erase(cooldowns.docs.filter(d=>d.id.split('_').slice(1).includes(uid)).map(d=>d.ref));
-  await reauthenticateWithCredential(user,EmailAuthProvider.credential(user.email,password));
-  await erase([userRef(uid)]);
-  await deleteUser(user);
-  selectedPetStore.set(null); sessionStore.set('signedOut'); bump();
 }

@@ -38,3 +38,6 @@ export type LogFeedbackItem = {
 
 /** Set after a log is saved; null once the banner is dismissed. */
 export const logFeedbackStore = createStore<LogFeedbackItem[] | null>(null);
+
+/** Prevent membership-driven onboarding during account deletion. */
+export const accountDeletionStore = createStore(false);

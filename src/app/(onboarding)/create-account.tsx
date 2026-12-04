@@ -14,6 +14,7 @@ import {
   auth,
   authErrorMessage,
   createAuthAccount,
+  sessionStore,
 } from "@/lib/auth";
 import { pendingInvitation, rememberInvitation } from "@/lib/pendingInvite";
 import {
@@ -28,8 +29,9 @@ export default function CreateAccountScreen() {
   const { invitationId } = useLocalSearchParams<{ invitationId?: string }>();
   const { name, profilePhotoUri, email, password, age } =
     signUpDraftStore.useValue();
-  const authCreated = !!auth.currentUser;
-  const accountEmail = email.trim() || auth.currentUser?.email || "";
+  const session = sessionStore.useValue();
+  const authCreated = session !== "signedOut" && !!auth.currentUser;
+  const accountEmail = authCreated ? (auth.currentUser?.email || email.trim()) : email;
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [passwordConfirmation, setPasswordConfirmation] = useState("");
@@ -97,6 +99,7 @@ export default function CreateAccountScreen() {
 
   return (
     <OnboardingShell
+      backTo="/welcome"
       title="Create your account"
       subtitle="Your family will see your first name when you log care for your pet. Set up your pet or join your family next."
       buttonLabel="Continue"

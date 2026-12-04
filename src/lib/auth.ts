@@ -4,6 +4,7 @@ import {
   createUserWithEmailAndPassword,
   getAuth,
   sendEmailVerification,
+  reload,
   getReactNativePersistence,
   initializeAuth,
   onAuthStateChanged,
@@ -21,7 +22,7 @@ import {
 } from "firebase/firestore";
 import { Platform } from "react-native";
 
-import { createStore, selectedPetStore } from "@/lib/store";
+import { accountDeletionStore, createStore, selectedPetStore } from "@/lib/store";
 import { app, db } from "../../firebaseConfig";
 
 // Keep the sign-in across app restarts on iOS/Android.
@@ -59,15 +60,31 @@ onAuthStateChanged(auth, async (user) => {
     sessionStore.set("signedOut");
     return;
   }
+  if (accountDeletionStore.get()) return;
   if (onboardingInProgress) {
     sessionStore.set("onboarding");
     return;
   }
   sessionStore.set("loading");
   try {
+    // Persisted Firebase identities can outlive a server-side account deletion.
+    // Validate before interpreting an empty membership list as onboarding.
+    try {
+      await reload(user);
+    } catch (error) {
+      const code = (error as { code?: string })?.code;
+      if (revision !== authRevision || accountDeletionStore.get()) return;
+      if (["auth/user-not-found", "auth/user-disabled", "auth/user-token-expired", "auth/invalid-user-token"].includes(code ?? "")) {
+        await signOut();
+        return;
+      }
+      // A transient network failure must not sign out a valid account.
+      if (code !== "auth/network-request-failed") throw error;
+    }
+    if (revision !== authRevision || accountDeletionStore.get() || auth.currentUser?.uid !== user.uid) return;
     await restoreExistingPetOrOnboarding(user.uid, revision);
   } catch (error) {
-    if (revision !== authRevision) return;
+    if (revision !== authRevision || accountDeletionStore.get() || auth.currentUser?.uid !== user.uid) return;
     console.warn("Unable to load family memberships:", error);
     // A failed lookup is not evidence that this is a new account.
     sessionStore.set("ready");
@@ -83,7 +100,7 @@ async function restoreExistingPetOrOnboarding(uid: string, revision: number) {
       where("userId", "==", doc(db, "users", uid)),
     ),
   );
-  if (revision !== authRevision || auth.currentUser?.uid !== uid) return;
+  if (revision !== authRevision || accountDeletionStore.get() || auth.currentUser?.uid !== uid) return;
   if (memberships.empty) {
     selectedPetStore.set(null);
     sessionStore.set("onboarding");
@@ -104,7 +121,7 @@ async function restoreExistingPetOrOnboarding(uid: string, revision: number) {
         : null;
     }),
   );
-  if (revision !== authRevision || auth.currentUser?.uid !== uid) return;
+  if (revision !== authRevision || accountDeletionStore.get() || auth.currentUser?.uid !== uid) return;
   const first = pets
     .filter((pet): pet is { id: string; name: string } => pet !== null)
     .sort((a, b) => a.name.localeCompare(b.name))[0];
@@ -158,9 +175,10 @@ export async function signIn(
 }
 
 export async function signOut() {
+  ++authRevision;
+  await firebaseSignOut(auth);
   selectedPetStore.set(null);
   sessionStore.set("signedOut");
-  await firebaseSignOut(auth);
 }
 
 /** Readable text for Firebase Auth error codes. */

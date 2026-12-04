@@ -68,6 +68,10 @@ const EMPTY: OnboardingAnswers = {
 
 export const onboardingStore = createStore<OnboardingAnswers>(EMPTY);
 
+export function resetOnboardingAfterDeletion() {
+  onboardingStore.set(EMPTY);
+}
+
 export function updateAnswers(patch: Partial<OnboardingAnswers>) {
   onboardingStore.set({ ...onboardingStore.get(), ...patch });
 }

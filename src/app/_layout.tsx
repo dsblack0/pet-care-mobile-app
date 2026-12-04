@@ -10,7 +10,7 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef } from "react";
 
 import { KeyboardDismissButton } from "@/components/KeyboardDismissButton";
-import { auth, sessionStore } from "@/lib/auth";
+import { auth, sessionStore, signOut } from "@/lib/auth";
 import { registerForPush, unregisterForPush } from "@/lib/push";
 import * as Notifications from "expo-notifications";
 import { pendingInvitation } from "@/lib/pendingInvite";
@@ -31,14 +31,22 @@ export default function RootLayout() {
 
   useEffect(() => {
     if (!ready || startupHandled.current) return;
-    startupHandled.current = true;
     let cancelled = false;
     void (async () => {
       // A deep link takes precedence over the normal startup destination.
-      if (pathname.startsWith("/invite/")) return;
+      if (pathname.startsWith("/invite/")) { startupHandled.current = true; return; }
       // An unfinished invitation must be resumed before new-pet onboarding.
       const token = await pendingInvitation();
       if (cancelled) return;
+      startupHandled.current = true;
+      if (!token && pathname === "/welcome" && session === "onboarding") {
+        // Welcome is an explicit signed-out entry point, not a resume step.
+        try { await signOut(); } catch (e) {
+          startupHandled.current = false;
+          console.warn("Unable to end previous session", e);
+        }
+        return;
+      }
       if (token) {
         router.replace({
           pathname: "/invite/[invitationId]",

@@ -17,6 +17,9 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { ActivityIcon } from "@/components/home/ActivityIcon";
 import { ProgressBar } from "@/components/home/ProgressBar";
 import { PetFace } from "@/components/pet/PetFace";
+import { auth, signOut } from "@/lib/auth";
+import { clearSignUpDraft } from "@/lib/signUpData";
+import { Alert } from "react-native";
 import { colors, fonts } from "@/constants/theme";
 
 const SLIDES = [
@@ -53,6 +56,18 @@ export default function WelcomeScreen() {
 
   const onScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     setIndex(Math.round(e.nativeEvent.contentOffset.x / width));
+  };
+
+  const beginSignup = async () => {
+    try {
+      if (auth.currentUser) {
+        await signOut();
+        clearSignUpDraft();
+      }
+      router.push("/create-account");
+    } catch (error) {
+      Alert.alert("Unable to start signup", error instanceof Error ? error.message : String(error));
+    }
   };
 
   const goTo = (i: number) => {
@@ -177,7 +192,7 @@ export default function WelcomeScreen() {
       <View style={styles.footer}>
         <Pressable
           style={styles.primary}
-          onPress={() => router.push("/create-account")}
+          onPress={() => void beginSignup()}
           accessibilityRole="button"
         >
           <Text style={styles.primaryText}>Get started</Text>

@@ -6,7 +6,8 @@ import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { colors, fonts } from "@/constants/theme";
-import { sessionStore } from "@/lib/auth";
+import { auth, sessionStore } from "@/lib/auth";
+import { accountDeletionStore } from "@/lib/store";
 import { pendingInvitation } from "@/lib/pendingInvite";
 import { recordVisitedPage } from "@/lib/navigationHistory";
 
@@ -63,12 +64,14 @@ function OnboardingRedirect() {
 
 export default function TabLayout() {
   const session = sessionStore.useValue();
+  const deleting = accountDeletionStore.useValue();
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
   useEffect(() => {
     if (session === "ready") recordVisitedPage(pathname);
   }, [pathname, session]);
-  if (session === "loading") return null;
+  if (deleting || session === "loading") return null;
+  if (!auth.currentUser) return <Redirect href="/welcome" />;
   if (session === "onboarding") return <OnboardingRedirect />;
   if (session !== "ready") return <Redirect href="/welcome" />;
 
