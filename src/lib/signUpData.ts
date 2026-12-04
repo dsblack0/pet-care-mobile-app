@@ -1,21 +1,18 @@
 import { createStore } from "@/lib/store";
-import type { AgeRange, Interest } from "../../models/users";
 
 export type SignUpDraft = {
   name: string;
   email: string;
   password: string;
   profilePhotoUri: string | null;
-  ageRange: AgeRange | null;
-  interests: Interest[];
+  age: string;
 };
 
 export type StagedUserProfile = {
   name: string;
   email: string;
   profilePhotoUri: string | null;
-  ageRange: AgeRange;
-  interests: Interest[];
+  age: number;
 };
 
 const EMPTY: SignUpDraft = {
@@ -23,26 +20,31 @@ const EMPTY: SignUpDraft = {
   email: "",
   password: "",
   profilePhotoUri: null,
-  ageRange: null,
-  interests: [],
+  age: "",
 };
 
 export const signUpDraftStore = createStore<SignUpDraft>(EMPTY);
+
+export function parseAge(value: string): number | null {
+  const trimmed = value.trim();
+  if (!/^\d+$/.test(trimmed)) return null;
+  const age = Number(trimmed);
+  return Number.isSafeInteger(age) && age >= 13 ? age : null;
+}
 
 export function updateSignUpDraft(patch: Partial<SignUpDraft>) {
   signUpDraftStore.set({ ...signUpDraftStore.get(), ...patch });
 }
 
 export function getStagedUserProfile(): StagedUserProfile | null {
-  const { name, email, profilePhotoUri, ageRange, interests } =
-    signUpDraftStore.get();
-  if (!name.trim() || !email.trim() || !ageRange) return null;
+  const { name, email, profilePhotoUri, age: ageInput } = signUpDraftStore.get();
+  const age = parseAge(ageInput);
+  if (!name.trim() || !email.trim() || age === null) return null;
   return {
     name: name.trim(),
     email: email.trim().toLowerCase(),
     profilePhotoUri,
-    ageRange,
-    interests,
+    age,
   };
 }
 

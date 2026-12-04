@@ -5,7 +5,7 @@ import { colors } from "@/constants/theme";
 import { sessionStore } from "@/lib/auth";
 import { onboardingStore } from "@/lib/onboardingData";
 import { pendingInvitation } from "@/lib/pendingInvite";
-import { signUpDraftStore } from "@/lib/signUpData";
+import { parseAge, signUpDraftStore } from "@/lib/signUpData";
 
 const PREFERENCE_SETUP_PATHS = ["/focus", "/pace", "/care-notes", "/plan"];
 const EXISTING_PET_SETUP_PATHS = [...PREFERENCE_SETUP_PATHS, "/invite-family"];
@@ -13,7 +13,6 @@ const ONBOARDING_PATHS = [
   "/welcome",
   "/sign-in",
   "/create-account",
-  "/about-you",
   "/start",
   "/pet",
   ...EXISTING_PET_SETUP_PATHS,
@@ -87,7 +86,6 @@ export default function OnboardingLayout() {
   // screens outside it (like /invite-code), and redirecting there would bounce
   // the user back to Welcome.
   const protectedPaths = [
-    "/about-you",
     "/start",
     "/pet",
     "/invite-family",
@@ -102,17 +100,15 @@ export default function OnboardingLayout() {
       signUpDraft.email.trim() &&
       signUpDraft.password,
   );
-  const hasCompletedAboutYou = hasSignUpCredentials && !!signUpDraft.ageRange;
+  const hasCompletedSignUpDetails =
+    hasSignUpCredentials && parseAge(signUpDraft.age) !== null;
   const signedOutSetupPaths = [
-    "/about-you",
     "/start",
     "/pet",
     ...PREFERENCE_SETUP_PATHS,
   ];
   const canContinueSignedOut =
-    pathname === "/about-you"
-      ? hasSignUpCredentials
-      : hasCompletedAboutYou && signedOutSetupPaths.includes(pathname);
+    hasCompletedSignUpDetails && signedOutSetupPaths.includes(pathname);
   if (
     session === "signedOut" &&
     protectedPaths.includes(pathname) &&
@@ -131,7 +127,6 @@ export default function OnboardingLayout() {
       <Stack.Screen name="welcome" />
       <Stack.Screen name="sign-in" />
       <Stack.Screen name="create-account" />
-      <Stack.Screen name="about-you" options={{ gestureEnabled: false }} />
       <Stack.Screen name="start" options={{ gestureEnabled: false }} />
       <Stack.Screen name="pet" options={{ gestureEnabled: false }} />
       <Stack.Screen name="invite-family" options={{ gestureEnabled: false }} />

@@ -72,8 +72,7 @@ describe("staged pet setup", () => {
       name: "Alex",
       email: "alex@example.com",
       password: "password",
-      ageRange: "18–25",
-      interests: ["Games"],
+      age: "26",
     });
 
     expect(addPet).not.toHaveBeenCalled();
@@ -102,8 +101,7 @@ describe("staged pet setup", () => {
     expect(addPet).toHaveBeenCalledWith("owner", input, {
       name: "Alex",
       email: "alex@example.com",
-      ageRange: "18–25",
-      interests: ["Games"],
+      age: 26,
       profilePhotoUri: null,
     });
   });

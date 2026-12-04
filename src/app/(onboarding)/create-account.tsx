@@ -10,22 +10,29 @@ import {
   onboardingStyles,
 } from "@/components/onboarding/OnboardingShell";
 import { TextField } from "@/components/onboarding/TextField";
-import { auth, authErrorMessage } from "@/lib/auth";
+import {
+  auth,
+  authErrorMessage,
+  createAuthAccount,
+} from "@/lib/auth";
 import { pendingInvitation, rememberInvitation } from "@/lib/pendingInvite";
 import {
+  clearSignUpPassword,
   clearSignUpDraft,
+  parseAge,
   signUpDraftStore,
   updateSignUpDraft,
 } from "@/lib/signUpData";
 
 export default function CreateAccountScreen() {
   const { invitationId } = useLocalSearchParams<{ invitationId?: string }>();
-  const { name, profilePhotoUri, email, password } =
+  const { name, profilePhotoUri, email, password, age } =
     signUpDraftStore.useValue();
   const authCreated = !!auth.currentUser;
   const accountEmail = email.trim() || auth.currentUser?.email || "";
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [passwordConfirmation, setPasswordConfirmation] = useState("");
 
   const pickProfilePhoto = async () => {
     try {
@@ -50,14 +57,37 @@ export default function CreateAccountScreen() {
       setError("Please fill in your first name, email and password.");
       return;
     }
+    if (!authCreated && !passwordConfirmation) {
+      setError("Please confirm your password.");
+      return;
+    }
+    if (!authCreated && password !== passwordConfirmation) {
+      setError("Passwords do not match.");
+      return;
+    }
+    if (parseAge(age) === null) {
+      setError("Please enter an age of 13 or older.");
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
       if (!email.trim()) updateSignUpDraft({ email: accountEmail.trim() });
       // Resolve and persist the invite before Firebase changes auth state.
       const token = invitationId || (await pendingInvitation());
-      if (token) await rememberInvitation(token);
-      router.push("/about-you");
+      if (token) {
+        await rememberInvitation(token);
+        if (!auth.currentUser) {
+          await createAuthAccount(accountEmail, password);
+          clearSignUpPassword();
+        }
+        router.replace({
+          pathname: "/invite/[invitationId]",
+          params: { invitationId: token },
+        });
+      } else {
+        router.push("/start");
+      }
     } catch (e) {
       setError(authErrorMessage(e));
     } finally {
@@ -68,7 +98,7 @@ export default function CreateAccountScreen() {
   return (
     <OnboardingShell
       title="Create your account"
-      subtitle="Your family will see your first name when you log care for your pet. You can review your preferences next."
+      subtitle="Your family will see your first name when you log care for your pet. Set up your pet or join your family next."
       buttonLabel="Continue"
       onPress={submit}
       busy={busy}
@@ -97,12 +127,18 @@ export default function CreateAccountScreen() {
       />
       <View style={[onboardingStyles.card, onboardingStyles.form]}>
         <TextField
-          label="First name"
+          label="Full Name"
           value={name}
           onChangeText={(value) => updateSignUpDraft({ name: value })}
           placeholder="e.g. Alex"
           autoComplete="given-name"
           textContentType="givenName"
+        />
+        <TextField
+          label="Age"
+          value={age}
+          onChangeText={(value) => updateSignUpDraft({ age: value })}
+          keyboardType="number-pad"
         />
         <TextField
           label="Email"
@@ -116,15 +152,26 @@ export default function CreateAccountScreen() {
           textContentType="emailAddress"
         />
         {!authCreated && (
-          <TextField
-            label="Password"
-            value={password}
-            onChangeText={(value) => updateSignUpDraft({ password: value })}
-            placeholder="At least 6 characters"
-            secureTextEntry
-            autoComplete="new-password"
-            textContentType="newPassword"
-          />
+          <>
+            <TextField
+              label="Password"
+              value={password}
+              onChangeText={(value) => updateSignUpDraft({ password: value })}
+              placeholder="At least 6 characters"
+              secureTextEntry
+              autoComplete="new-password"
+              textContentType="newPassword"
+            />
+            <TextField
+              label="Confirm Password"
+              value={passwordConfirmation}
+              onChangeText={setPasswordConfirmation}
+              placeholder="Re-enter your password"
+              secureTextEntry
+              autoComplete="new-password"
+              textContentType="newPassword"
+            />
+          </>
         )}
       </View>
     </OnboardingShell>

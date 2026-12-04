@@ -78,8 +78,7 @@ export async function addPet(
     const profileUpdates = {
       name: stagedUserProfile.name,
       email: stagedUserProfile.email,
-      ageRange: stagedUserProfile.ageRange,
-      interests: stagedUserProfile.interests,
+      age: stagedUserProfile.age,
       ...(profilePhotoPath ? { profilePhotoPath } : {}),
     };
     if (existingOwner?.exists()) {
@@ -94,9 +93,8 @@ export async function addPet(
           stagedUserProfile.email,
           { email: true, text: false, push: true },
           profilePhotoPath,
+          stagedUserProfile.age,
         ),
-        ageRange: stagedUserProfile.ageRange,
-        interests: stagedUserProfile.interests,
         numberOfPets: 1,
       });
     }
@@ -126,8 +124,7 @@ export async function saveStagedUserProfile(
     await updateDoc(userRef, {
       name: profile.name,
       email: profile.email,
-      ageRange: profile.ageRange,
-      interests: profile.interests,
+      age: profile.age,
       ...(profilePhotoPath ? { profilePhotoPath } : {}),
     });
   } else {
@@ -137,9 +134,8 @@ export async function saveStagedUserProfile(
         profile.email,
         { email: true, text: false, push: true },
         profilePhotoPath,
+        profile.age,
       ),
-      ageRange: profile.ageRange,
-      interests: profile.interests,
     });
   }
   dataVersionStore.set(dataVersionStore.get() + 1);
