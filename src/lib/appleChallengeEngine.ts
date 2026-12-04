@@ -36,6 +36,10 @@ export type GenerationInput = {
   petBreed?: string;
   petAgeYears?: number;
   petRestrictions?: string[];
+  /** Family members' ages, e.g. "10" or a legacy range like "13–17". */
+  memberAges?: string[];
+  /** Family interests, most shared first. */
+  familyInterests?: string[];
   weekStart: string; // YYYY-MM-DD
   preferences: ChallengePreference[];
   verifiedMedicationPlan: boolean;
@@ -469,6 +473,19 @@ function buildPrompt(
       `${input.petAgeYears === undefined ? "" : ", age " + input.petAgeYears}).`,
     ...(input.petRestrictions?.length
       ? [`Care: ${input.petRestrictions.slice(0, 2).join("; ").slice(0, 75)}.`]
+      : []),
+    ...(input.memberAges?.length
+      ? [
+          `Family ages: ${input.memberAges.slice(0, 6).join(", ")}.` +
+            (input.memberAges.some((a) => /^\d+$/.test(a) && Number(a) < 13)
+              ? " Keep solo tasks for under-13s short and simple."
+              : ""),
+        ]
+      : []),
+    ...(input.familyInterests?.length
+      ? [
+          `Family enjoys: ${input.familyInterests.slice(0, 3).join(", ")}. Lean into these when it fits the pet.`,
+        ]
       : []),
     `Eligible categories and joint rules: ${allowed.map((e) => `${e.category}=${e.participants.length} member(s), ${e.participants.length >= 2 ? "solo OR joint" : "SOLO ONLY (jointActivity=false)"}`).join("; ")}.`,
     `Joint-eligible categories ONLY: ${

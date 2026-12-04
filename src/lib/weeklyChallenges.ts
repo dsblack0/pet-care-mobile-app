@@ -18,6 +18,7 @@ import {
   getChallengesForPet,
   getPet,
   getUserPetsForPet,
+  getUsersById,
   petRef,
   userRef,
 } from "@/lib/db";
@@ -100,6 +101,18 @@ export async function regenerateFamilyChallenges(
       (link) => link.userId.id,
     );
     const existing = await getChallengesForPet(petId);
+    // Members' ages and interests help the AI pick fitting challenges.
+    const users = Object.values(await getUsersById(members));
+    const memberAges = users
+      .map((u) => (u.age !== null ? String(u.age) : (u.ageRange ?? null)))
+      .filter((a): a is string => !!a);
+    const interestCounts = new Map<string, number>();
+    for (const u of users)
+      for (const i of u.interests ?? [])
+        interestCounts.set(i, (interestCounts.get(i) ?? 0) + 1);
+    const familyInterests = [...interestCounts]
+      .sort((a, b) => b[1] - a[1])
+      .map(([i]) => i);
     const enabled = pref.saved?.activityTypes ?? [
       "Feed",
       "Walk",
@@ -147,6 +160,8 @@ export async function regenerateFamilyChallenges(
       petBreed: pet.breed ?? undefined,
       petAgeYears: pet.age,
       petRestrictions: settings.restrictions,
+      memberAges,
+      familyInterests,
       weekStart: week,
       preferences,
       weeklyCount: aiCount,

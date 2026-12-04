@@ -1,20 +1,23 @@
-import "@/lib/walkSession";
 import {
   Nunito_700Bold,
   Nunito_800ExtraBold,
   useFonts,
 } from "@expo-google-fonts/nunito";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Stack, usePathname, useRouter } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef } from "react";
 
+import { KeyboardDismissButton } from "@/components/KeyboardDismissButton";
 import { auth, sessionStore } from "@/lib/auth";
 import { registerForPush, unregisterForPush } from "@/lib/push";
 import * as Notifications from "expo-notifications";
 import { pendingInvitation } from "@/lib/pendingInvite";
 
 void SplashScreen.preventAutoHideAsync();
+
+const HANDLED_NOTIFICATION_KEY = "petcare.handledNotification";
 
 export default function RootLayout() {
   const [loaded, error] = useFonts({ Nunito_700Bold, Nunito_800ExtraBold });
@@ -65,19 +68,32 @@ export default function RootLayout() {
     const listener = Notifications.addNotificationResponseReceivedListener(
       (response) => {
         const petId = response.notification.request.content.data?.petId;
-        if (typeof petId === "string" && auth.currentUser)
-          router.push("/(tabs)/family");
+        if (typeof petId === "string" && auth.currentUser) {
+          void AsyncStorage.setItem(
+            HANDLED_NOTIFICATION_KEY,
+            response.notification.request.identifier,
+          );
+          // A tab switch, not a push, so Family doesn't slide in on top.
+          router.navigate("/family");
+        }
       },
     );
+    // The last tapped notification is remembered across launches, so only act
+    // on it once. Otherwise every launch would open Family.
     void Notifications.getLastNotificationResponseAsync()
-      .then((response) => {
+      .then(async (response) => {
         if (
-          response &&
-          typeof response.notification.request.content.data?.petId ===
-            "string" &&
-          auth.currentUser
+          !response ||
+          typeof response.notification.request.content.data?.petId !==
+            "string" ||
+          !auth.currentUser
         )
-          router.push("/(tabs)/family");
+          return;
+        const id = response.notification.request.identifier;
+        if ((await AsyncStorage.getItem(HANDLED_NOTIFICATION_KEY)) === id)
+          return;
+        await AsyncStorage.setItem(HANDLED_NOTIFICATION_KEY, id);
+        router.navigate("/family");
       })
       .catch(() => {});
     return () => {
@@ -103,6 +119,7 @@ export default function RootLayout() {
         />
         <Stack.Screen name="invite-code" options={{ headerShown: false }} />
       </Stack>
+      <KeyboardDismissButton />
       <StatusBar style="dark" />
     </>
   );

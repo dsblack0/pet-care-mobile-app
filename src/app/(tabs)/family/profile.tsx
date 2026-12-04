@@ -38,7 +38,11 @@ import {
 import { uploadImage, useImageUrl } from "@/lib/storage";
 import { dataVersionStore, selectedPetStore } from "@/lib/store";
 import type { User } from "@/types/firestore";
-import type { UserGender } from "../../../../models/users";
+import {
+  INTERESTS,
+  type Interest,
+  type UserGender,
+} from "../../../../models/users";
 
 const GENDER_LABELS = ["Male", "Female", "Other"] as const;
 type GenderLabel = (typeof GENDER_LABELS)[number];
@@ -66,6 +70,7 @@ export default function ProfileScreen() {
   const [selectedProfilePhotoUri, setSelectedProfilePhotoUri] = useState<
     string | null
   >(null);
+  const [editedInterests, setEditedInterests] = useState<Interest[]>([]);
   const [editedNotifications, setEditedNotifications] = useState({
     email: false,
     text: false,
@@ -133,6 +138,7 @@ export default function ProfileScreen() {
               ? GENDER_VALUES[editedGender]
               : null,
           notifications: editedNotifications,
+          interests: editedInterests,
           ...(newProfilePhotoPath
             ? { profilePhotoPath: newProfilePhotoPath }
             : {}),
@@ -166,6 +172,7 @@ export default function ProfileScreen() {
                     ? GENDER_VALUES[editedGender]
                     : null,
                 notifications: editedNotifications,
+                interests: editedInterests,
                 profilePhotoPath:
                   newProfilePhotoPath ?? old.user.profilePhotoPath,
               },
@@ -283,6 +290,36 @@ export default function ProfileScreen() {
                 options={PROFILE_GENDERS}
                 onChange={setEditedGender}
               />
+              <Text style={styles.muted}>Interests (optional)</Text>
+              <View style={styles.interests}>
+                {INTERESTS.map((interest) => {
+                  const on = editedInterests.includes(interest);
+                  return (
+                    <Pressable
+                      key={interest}
+                      style={[styles.interest, on && styles.interestOn]}
+                      onPress={() =>
+                        setEditedInterests((old) =>
+                          on
+                            ? old.filter((i) => i !== interest)
+                            : [...old, interest],
+                        )
+                      }
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked: on }}
+                    >
+                      <Text
+                        style={[
+                          styles.interestText,
+                          on && styles.interestTextOn,
+                        ]}
+                      >
+                        {interest}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
               <Text style={styles.muted}>Email address</Text>
               <TextInput
                 accessibilityLabel="Email address"
@@ -379,6 +416,7 @@ export default function ProfileScreen() {
                       ? GENDER_LABEL_BY_VALUE[profile.user.gender]
                       : null,
                   );
+                  setEditedInterests(profile.user.interests ?? []);
                   setEditedNotifications({
                     email: !!profile.user.notifications?.email,
                     text: !!profile.user.notifications?.text,
@@ -405,6 +443,14 @@ export default function ProfileScreen() {
                 value={
                   profile.user.gender
                     ? GENDER_LABEL_BY_VALUE[profile.user.gender]
+                    : "Not provided"
+                }
+              />
+              <InfoRow
+                label="Interests"
+                value={
+                  profile.user.interests?.length
+                    ? profile.user.interests.join(", ")
                     : "Not provided"
                 }
               />
@@ -617,6 +663,18 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   muted: { fontSize: 14, color: colors.textMuted },
+  interests: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  interest: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  interestOn: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
+  interestText: { fontSize: 14, fontFamily: fonts.subheading, color: colors.textMuted },
+  interestTextOn: { color: colors.primary },
 
   profileCard: {
     flexDirection: "row",
