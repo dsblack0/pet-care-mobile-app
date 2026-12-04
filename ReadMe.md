@@ -89,9 +89,9 @@ On the login screen, use the following existing test account:
 
 | Field | Value |
 | --- | --- |
-| Email | `sduggira@andrew.cmu.edu` |
-| Password | `password` |
-| Pet | Lucy (dog) |
+| Email | `vaishbp@gmail.com` |
+| Password | `Password` |
+| Pet | Loki (dog) |
 
 Enter the password without quotation marks. After signing in, select Lucy if the app prompts you to choose a pet.
 
