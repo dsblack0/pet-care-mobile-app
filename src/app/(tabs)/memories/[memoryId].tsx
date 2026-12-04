@@ -157,7 +157,7 @@ export default function MemoryDetailScreen() {
       { text: "Cancel", style: "cancel" },
       { text: "Delete", style: "destructive", onPress: async () => {
         setDeleting(true);
-        try { await deleteMemory(pet.petId, memory.memoryId); router.replace("/memories"); }
+        try { await deleteMemory(pet.petId, memory.memoryId); router.dismissTo("/memories"); }
         catch (e) { Alert.alert("Could not delete memory", e instanceof Error ? e.message : String(e)); setDeleting(false); }
       } },
     ]);

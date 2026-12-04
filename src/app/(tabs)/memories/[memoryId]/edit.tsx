@@ -76,7 +76,8 @@ export default function EditMemoryScreen() {
     if (petId === pet?.petId) return;
     selectedPetStore.set(petId);
     // This memory belongs to the original pet; don't edit it under another pet.
-    router.replace("/memories");
+    // dismissTo pops back to the list instead of stacking a second copy on top.
+    router.dismissTo("/memories");
   };
   const toggleParticipant = (userId: string) => {
     if (userId === currentUserId()) return;
@@ -99,7 +100,8 @@ export default function EditMemoryScreen() {
         participants: Array.from(new Set([currentUserId(), ...participants])),
         location: place, photoUri, removePhoto,
       });
-      router.replace({ pathname: "/memories/[memoryId]", params: { memoryId: original.memoryId } });
+      // Go back to the memory underneath instead of stacking a second copy on top.
+      router.back();
     } catch (error) {
       Alert.alert("Could not save changes", error instanceof Error ? error.message : String(error));
     } finally { setSaving(false); }
