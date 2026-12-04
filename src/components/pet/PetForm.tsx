@@ -24,6 +24,8 @@ import { useImageUrl } from "@/lib/storage";
 
 type Props = {
   initialValues?: NewPetInput;
+  /** The pet's saved photo, shown until a new one is picked (Edit pet). */
+  existingPhotoPath?: string | null;
   submitLabel: string;
   submitIcon?: ComponentProps<typeof Ionicons>["name"];
   footerHint?: string;
@@ -53,6 +55,7 @@ function toDateString(date: Date): string {
 
 export function PetForm({
   initialValues,
+  existingPhotoPath,
   submitLabel,
   submitIcon,
   footerHint,
@@ -84,6 +87,7 @@ export function PetForm({
   );
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const existingPhotoUrl = useImageUrl(existingPhotoPath);
 
   const pickPhoto = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -135,7 +139,7 @@ export function PetForm({
   return (
     <View style={styles.container}>
       <PhotoPickerCard
-        photoUri={photoUri}
+        photoUri={photoUri ?? existingPhotoUrl}
         emptyLabel="Pet photo"
         onPress={pickPhoto}
         disabled={saving}

@@ -158,7 +158,8 @@ export async function editPet(
     breed: input.breed,
     birthday: input.birthday,
     weight: input.weight,
-    petPhotoPath: photoPath,
+    // Keep the saved photo unless a new one was picked.
+    ...(photoPath ? { petPhotoPath: photoPath } : {}),
   });
   dataVersionStore.set(dataVersionStore.get() + 1);
 }

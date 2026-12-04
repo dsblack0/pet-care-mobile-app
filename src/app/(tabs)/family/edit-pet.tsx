@@ -39,7 +39,18 @@ export default function EditPetScreen() {
 
           {pet && <PetForm
             key={pet.petId}
-            initialPet={pet}
+            // Start from the pet's current details so only changes need typing.
+            initialValues={{
+              name: pet.name,
+              species: pet.species,
+              gender: pet.gender,
+              age: pet.age,
+              breed: pet.breed,
+              birthday: pet.birthday,
+              weight: pet.weight,
+              localPhotoUri: null,
+            }}
+            existingPhotoPath={pet.petPhotoPath}
             submitLabel="Save changes"
             submitIcon="checkmark"
             onSubmit={async (input) => {
