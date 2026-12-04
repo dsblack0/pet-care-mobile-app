@@ -206,3 +206,11 @@ describe("staged pet setup", () => {
     expect(onboardingStore.get().setupComplete).toBe(true);
   });
 });
+
+it('rejects incomplete setup before writing anything',async()=>{
+ await expect(finishPetSetup()).rejects.toThrow('Pet details are missing');stageOnboardingPet(input);await expect(finishPetSetup()).rejects.toThrow('Choose at least one');updateAnswers({activityTypes:['Play']});await expect(finishPetSetup()).rejects.toThrow('profile details are missing');expect(addPet).not.toHaveBeenCalled();expect(()=>completePetSetup()).toThrow('Finish pet preferences');
+});
+it('rejects missing credentials for a staged new account',async()=>{
+ (auth as unknown as {currentUser:null}).currentUser=null;stageOnboardingPet(input);updateAnswers({activityTypes:['Play']});updateSignUpDraft({name:'Alex',email:'alex@example.com',age:'26',password:''});await expect(finishPetSetup()).rejects.toThrow('account details are missing');expect(createAuthAccount).not.toHaveBeenCalled();
+});
+it('does not save a completed setup again',async()=>{updateAnswers({setupComplete:true});await finishPetSetup();expect(addPet).not.toHaveBeenCalled();expect(saveChallengePreferences).not.toHaveBeenCalled();});

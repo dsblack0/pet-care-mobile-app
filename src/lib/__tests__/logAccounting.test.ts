@@ -15,6 +15,8 @@ jest.mock('@/lib/storage', () => ({
   uploadImage: jest.fn(async () => 'https://images.example/memory.jpg'),
 }));
 
+jest.mock('@/lib/auth', () => ({ currentUserId: () => 'alex' }));
+
 const PET = 'pet1';
 const ALEX = 'alex';
 const petRef = new DocumentReference('pets', PET);
@@ -37,6 +39,9 @@ const savedMemories = () => __all('memories').map(([, data]) => data);
 // logActivity adds the log's points to the pet in the same transaction, so the pet must exist.
 beforeEach(() => {
   __seed('pets', PET, { name: 'Milo', species: 'Dog', totalPoints: 0, level: 1 });
+  for (const uid of [ALEX, 'b', 'c']) {
+    __seed('userPets', `member_${uid}`, { petId: petRef, userId: new DocumentReference('users', uid) });
+  }
 });
 
 

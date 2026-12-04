@@ -27,6 +27,7 @@ jest.mock('@/lib/auth', () => ({
   auth: { currentUser: null },
   sessionStore: { set: jest.fn(), get: jest.fn() },
 }));
+jest.mock('@/lib/storage', () => ({ uploadImage: jest.fn(async () => 'https://images.example/profile.jpg') }));
 jest.mock('@/lib/pendingInvite', () => ({ clearPendingInvitation: jest.fn() }));
 
 const TOKEN = 'abcdefghijklmnopqrstuv';

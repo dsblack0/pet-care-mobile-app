@@ -44,3 +44,13 @@ describe('saved routes', () => {
   it.each(['','  ','Walk · old','Past walk'])('uses recording date for legacy name %s', name => expect(routeDisplayName({id:'1',name,route})).toBe(routeDateName(route)));
   it('preserves custom names and distinguishes times', () => { expect(routeDisplayName({id:'1',name:' Campus ',route})).toBe('Campus'); expect(routeDateName({...route,startedAtMs:route.startedAtMs+3600000})).not.toBe(routeDateName(route)); });
 });
+
+it('reacquires a route when previous progress is too far away',()=>{
+ const g=guidance([p(0),p(.001)],p(.0005),1000);expect(g.along).toBeCloseTo(g.total/2);expect(g.offset).toBeCloseTo(0);
+});
+it('handles empty routes and repeated coordinates',()=>{
+ expect(guidance([],p(0))).toMatchObject({total:0,remaining:0,offset:Infinity,instruction:'No continuous route'});expect(guidance([p(0),p(0)],p(0))).toMatchObject({total:0,remaining:0,offset:0});
+});
+it('looks beyond closely spaced points to identify a turn',()=>{
+ const g=guidance([p(0),p(.0002),p(.00021),p(.00021,.00001),p(.00021,.0003)],p(0));expect(g.instruction).toBe('Turn right');expect(g.turnDistance).toBeGreaterThan(0);
+});

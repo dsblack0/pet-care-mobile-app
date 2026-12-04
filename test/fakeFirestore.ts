@@ -135,7 +135,17 @@ export async function updateDoc(ref: DocumentReference, changes: Data) {
   if (!current) throw new Error(`No document to update: ${ref.path}`);
   for (const [key, value] of Object.entries(changes)) {
     const by = (value as Record<symbol, number> | null)?.[INCREMENT];
-    current[key] = by === undefined ? value : Number(current[key] ?? 0) + by;
+    // Firestore update() interprets dotted keys as nested field paths.
+    const parts = key.split(".");
+    let target = current;
+    for (const part of parts.slice(0, -1)) {
+      const existing = target[part];
+      const nested = existing && typeof existing === "object" ? { ...existing } : {};
+      target[part] = nested;
+      target = nested as Data;
+    }
+    const field = parts[parts.length - 1];
+    target[field] = by === undefined ? value : Number(target[field] ?? 0) + by;
   }
 }
 

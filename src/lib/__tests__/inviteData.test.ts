@@ -1,12 +1,14 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { auth, sessionStore } from '@/lib/auth';
-import { acceptInvite, fetchInviteDetails, sendInvite } from '@/lib/inviteData';
+import { acceptInvite, fetchInviteDetails, sendInvite, fetchPendingInvites, resendInvite } from '@/lib/inviteData';
 import { clearPendingInvitation } from '@/lib/pendingInvite';
 import { selectedPetStore } from '@/lib/store';
 import {
   acceptInvitation,
   inviteMember,
   previewInvitation,
+  pendingInvitations,
+  replaceInvitation,
   shareInvitation,
 } from '../../../modelViews/invitationController';
 import { __seed, DocumentReference, Timestamp } from '../../../test/fakeFirestore';
@@ -25,6 +27,7 @@ jest.mock('@/lib/auth', () => ({
   auth: { currentUser: null },
   sessionStore: { set: jest.fn(), get: jest.fn() },
 }));
+jest.mock('@/lib/storage', () => ({ uploadImage: jest.fn(async () => 'https://images.example/profile.jpg') }));
 jest.mock('@/lib/pendingInvite', () => ({ clearPendingInvitation: jest.fn() }));
 
 const TOKEN = 'abcdefghijklmnopqrstuv';
@@ -200,4 +203,17 @@ describe('sendInvite', () => {
       error: 'Only the pet owner can do this.',
     });
   });
+});
+
+it('maps pending invitations including missing timestamps',async()=>{
+ signIn({uid:'alex',email:'alex@example.com',emailVerified:true});
+ jest.mocked(pendingInvitations).mockResolvedValue([{invitationId:'i',petId:'milo',toEmailAddress:'emma@example.com',createdAt:null,expiresAt:null,accepted:false,revoked:false}]);
+ const [row]=await fetchPendingInvites('milo');expect(row).toMatchObject({invitationId:'i',petId:new DocumentReference('pets','milo'),senderId:new DocumentReference('users','alex'),deliveryStatus:'pending',acceptanceStatus:false});expect(row.createdAt.toMillis()).toBeGreaterThan(0);
+});
+it('resends using the replacement token',async()=>{
+ jest.mocked(replaceInvitation).mockResolvedValue({invitationId:'new',token:TOKEN,expiresAt:Date.now()+DAY});jest.mocked(shareInvitation).mockResolvedValue({action:'sharedAction'});
+ await expect(resendInvite('old')).resolves.toEqual({token:TOKEN});expect(replaceInvitation).toHaveBeenCalledWith('old');expect(shareInvitation).toHaveBeenCalledWith(TOKEN);
+});
+it('returns the replacement token when sharing rejects',async()=>{
+ jest.mocked(replaceInvitation).mockResolvedValue({invitationId:'new',token:TOKEN,expiresAt:Date.now()+DAY});jest.mocked(shareInvitation).mockRejectedValueOnce('unavailable');await expect(resendInvite('old')).resolves.toEqual({token:TOKEN,shareError:'unavailable'});
 });
