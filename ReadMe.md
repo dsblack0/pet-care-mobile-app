@@ -83,7 +83,7 @@ npx expo start --dev-client
 
 Keep the terminal running while testing the app. JavaScript and TypeScript changes normally refresh automatically. Rebuild the development app after changing native dependencies or native permission configuration.
 
-## 5. Test account — Lucy
+## 5. Test account — Loki
 
 On the login screen, use the following existing test account:
 
@@ -93,7 +93,7 @@ On the login screen, use the following existing test account:
 | Password | `Password` |
 | Pet | Loki (dog) |
 
-Enter the password without quotation marks. After signing in, select Lucy if the app prompts you to choose a pet.
+Enter the password without quotation marks. After signing in, select Loki if the app prompts you to choose a pet.
 
 You can explore the Home page, log memories (including photos), view the Family page and Care Plan, and explore challenges and rewards.
 
