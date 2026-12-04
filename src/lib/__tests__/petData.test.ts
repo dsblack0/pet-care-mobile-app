@@ -47,7 +47,8 @@ it('updates an existing profile and preserves its pet count and photo',async()=>
 it('edits a pet photo and details without resetting progression',async()=>{
  __seed('pets','p',{totalPoints:90,level:2,numberOfMembers:3});const version=dataVersionStore.get();
  await editPet('p',{...input,localPhotoUri:'file://new'});expect(__get('pets','p')).toMatchObject({name:'Lucy',weight:25,petPhotoPath:'https://example.com/pets/p.jpg',totalPoints:90,level:2,numberOfMembers:3});
- await editPet('p',input);expect(__get('pets','p')?.petPhotoPath).toBeNull();expect(dataVersionStore.get()).toBe(version+2);
+ // Saving without picking a new photo keeps the saved one.
+ await editPet('p',input);expect(__get('pets','p')?.petPhotoPath).toBe('https://example.com/pets/p.jpg');expect(dataVersionStore.get()).toBe(version+2);
 });
 it('does not invalidate data when editing a missing pet fails',async()=>{
  const version=dataVersionStore.get();await expect(editPet('missing',input)).rejects.toThrow('No document');expect(dataVersionStore.get()).toBe(version);
