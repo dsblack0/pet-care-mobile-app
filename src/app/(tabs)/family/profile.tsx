@@ -496,10 +496,15 @@ export default function ProfileScreen() {
             <Text style={styles.buttonText}>Join or Add a Pet</Text>
           </Pressable>
 
-          <View style={[styles.card, styles.settingsRow]}>
-            <Ionicons name="settings" size={20} color={colors.primary} />
-            <Text style={styles.settingsText}>Account Settings & Privacy</Text>
-          </View>
+          <Pressable
+            style={[styles.card, styles.settingsRow]}
+            onPress={() => router.push("/family/change-password")}
+            accessibilityRole="button"
+          >
+            <Ionicons name="lock-closed-outline" size={20} color={colors.primary} />
+            <Text style={styles.settingsText}>Change Password</Text>
+            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+          </Pressable>
 
           <Pressable
             style={[styles.card, styles.settingsRow]}

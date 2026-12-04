@@ -3,7 +3,6 @@ import { PetDeletion } from "@/components/pet/PetDeletion";
 import { isFamilyOwner, removeFamilyMember, leaveFamily, deletePetFamily, refreshAfterDeparture } from "@/lib/familyDeletion";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
-import type { ComponentProps } from "react";
 import { useEffect, useState } from "react";
 import {
   Alert,
@@ -26,11 +25,9 @@ import {
   setChallengeSettings,
   type FamilyPlan,
 } from "@/lib/challengePlans";
-import type { CareStatus } from "@/lib/care";
 import {
   fetchFamilyWeek,
   sendNudge,
-  type CoverageRow,
   type FamilyWeek,
   type MemberWeek,
 } from "@/lib/familyData";
@@ -38,8 +35,6 @@ import { initial } from "@/lib/format";
 import { usePets } from "@/hooks/usePets";
 import { dataVersionStore, selectedPetStore } from "@/lib/store";
 import { createFreePresetChallenges } from "@/lib/weeklyChallenges";
-
-type IconName = ComponentProps<typeof Ionicons>["name"];
 
 // One color per family member, in list order.
 const MEMBER_COLORS = [
@@ -246,26 +241,6 @@ export default function FamilyScreen() {
             <Text style={styles.buttonText}>Invite to Family</Text>
           </Pressable>
 
-          <View>
-            <View style={styles.sectionRow}>
-              <SectionHeader title="Today's Coverage" />
-              <Text style={styles.link}>Collaborative view</Text>
-            </View>
-            <View style={styles.card}>
-              {week.coverage.length === 0 && (
-                <Text style={[styles.muted, styles.empty]}>
-                  No care scheduled today.
-                </Text>
-              )}
-              {week.coverage.map((row, i) => (
-                <CoverageItem
-                  key={row.schedule.careScheduleId}
-                  row={row}
-                  last={i === week.coverage.length - 1}
-                />
-              ))}
-            </View>
-          </View>
           {!owner && <PetDeletion button label="Leave family" title={`Leave ${pet.name}'s family?`} message="You will lose access to this family. Your previously shared memories, pictures and routes will remain. You need a new invitation to rejoin." action={async()=>{await leaveFamily(pet.petId);await depart();}} />}
           {owner && <PetDeletion button label="Delete pet family" title={`Delete ${pet.name}'s family?`} message="This permanently removes the pet, memories, routes, challenges, rewards, schedules, memberships and invitations from Pawmily. Uploaded image files may remain in cloud storage. This cannot be undone." confirmation={pet.name} action={async(typed)=>{await deletePetFamily(pet.petId,typed);await depart();}} />}
         </ScrollView>
@@ -366,40 +341,6 @@ function MemberRow({
   );
 }
 
-const PART_ICON: Record<string, IconName> = {
-  Morning: "partly-sunny-outline",
-  Afternoon: "sunny-outline",
-  Evening: "moon-outline",
-};
-
-const COVERAGE_STYLE: Record<CareStatus, { bg: string; fg: string }> = {
-  Done: { bg: colors.doneBg, fg: colors.doneText },
-  Open: { bg: colors.openBg, fg: colors.openText },
-  Later: { bg: colors.track, fg: colors.textMuted },
-};
-
-function CoverageItem({ row, last }: { row: CoverageRow; last: boolean }) {
-  const icon = PART_ICON[row.label.split(" ")[0]] ?? "time-outline";
-  const pill =
-    row.status === "Done"
-      ? `${row.doneBy} · done`
-      : row.status === "Open"
-        ? "Still needed"
-        : "Unclaimed";
-  const style = COVERAGE_STYLE[row.status];
-  return (
-    <View style={[styles.coverageRow, !last && styles.divider]}>
-      <Ionicons name={icon} size={22} color={colors.text} />
-      <Text style={styles.coverageLabel}>{row.label}</Text>
-      <Text
-        style={[styles.pill, { backgroundColor: style.bg, color: style.fg }]}
-      >
-        {pill}
-      </Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   content: { padding: 20, paddingTop: 12, gap: 24, paddingBottom: 40 },
@@ -431,7 +372,6 @@ const styles = StyleSheet.create({
     color: colors.primary,
     marginTop: 4,
   },
-  empty: { paddingVertical: 16 },
 
   summary: { paddingVertical: 16, gap: 12 },
   summaryTop: { flexDirection: "row", gap: 14 },
@@ -512,25 +452,4 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   buttonText: { fontSize: 17, fontFamily: fonts.heading, color: "#FFFFFF" },
-
-  coverageRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    paddingVertical: 14,
-  },
-  coverageLabel: {
-    flex: 1,
-    fontSize: 16,
-    fontFamily: fonts.subheading,
-    color: colors.text,
-  },
-  pill: {
-    fontSize: 13,
-    fontFamily: fonts.subheading,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 12,
-    overflow: "hidden",
-  },
 });
