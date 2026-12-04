@@ -19,6 +19,9 @@ import { PET_SPECIES } from "@/constants/species";
 import { colors, fonts } from "@/constants/theme";
 import type { NewPetInput } from "@/lib/petData";
 
+import type { Pet } from "@/types/firestore";
+import { useImageUrl } from "@/lib/storage";
+
 type Props = {
   initialValues?: NewPetInput;
   submitLabel: string;
@@ -132,7 +135,7 @@ export function PetForm({
   return (
     <View style={styles.container}>
       <PhotoPickerCard
-        photoUri={photoUri}
+        photoUri={photoUri ?? existingPhoto}
         emptyLabel="Pet photo"
         onPress={pickPhoto}
         disabled={saving}

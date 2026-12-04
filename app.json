@@ -36,6 +36,14 @@
       "@react-native-community/datetimepicker",
       "expo-sharing",
       [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Pawmily uses your camera to capture photos for your pet memories.",
+          "photosPermission": "Pawmily uses your photos to add pictures to pet memories and profiles.",
+          "microphonePermission": false
+        }
+      ],
+      [
         "expo-location",
         {
           "locationWhenInUsePermission": "Pawmily uses your location to remember where you and your pet were.",

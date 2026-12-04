@@ -18,6 +18,14 @@ const ONBOARDING_PATHS = [
   ...EXISTING_PET_SETUP_PATHS,
 ];
 
+const PET_SETUP_PATHS = [
+  "/invite-family",
+  "/focus",
+  "/pace",
+  "/care-notes",
+  "/plan",
+];
+
 export default function OnboardingLayout() {
   const session = sessionStore.useValue();
   const { setupMode, setupComplete } = onboardingStore.useValue();

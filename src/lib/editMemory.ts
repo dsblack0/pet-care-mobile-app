@@ -1,4 +1,6 @@
-import { doc, GeoPoint, runTransaction, Timestamp } from "firebase/firestore";
+import { dayKey } from "@/lib/carePlan";
+import { settleCare } from "@/lib/carePlanData";
+import { collection, doc, GeoPoint, runTransaction, Timestamp } from "firebase/firestore";
 import { db } from "../../firebaseConfig";
 import { currentUserId } from "@/lib/auth";
 import { getChallengesForPet, getLevels, getMemoriesForPet } from "@/lib/db";
@@ -42,6 +44,7 @@ export async function editMemory(input: MemoryChanges) {
   // A replacement photo is uploaded before the transaction. Existing photos are kept by default.
   const photoPath = input.photoUri ? await uploadImage(input.photoUri, `memories/${input.memoryId}-edit-${Date.now()}.jpg`) : input.removePhoto ? null : previous.photoPath;
   const update = {
+    careScheduleId: previous.activityType===input.activityType && dayKey(previous.occurredAt.toDate())===dayKey(input.occurredAt) && previous.occurredAt.toMillis()<=input.occurredAt.getTime() ? previous.careScheduleId : null,
     activityType: input.activityType,
     customActivityName: input.activityType === "Other" ? input.customActivityName.trim() : null,
     description: input.description,
@@ -75,7 +78,7 @@ export async function editMemory(input: MemoryChanges) {
     const total = Math.max(0, Number(petSnap.data().totalPoints ?? 0) + delta + challengeDelta);
     const level = levelForTotal(levels, total);
     tx.update(memoryRef, update);
-    tx.update(petRef, { totalPoints: total, level });
+    tx.update(petRef, { totalPoints: total, level, carePlanRevision: doc(collection(db,"memories")).id });
     for (const snap of challengeSnaps) {
       if (!snap.exists() || snap.data().completionStatus === "cancelled") continue;
       const challenge = challenges.find((c) => c.challengeId === snap.id)!;
@@ -88,5 +91,6 @@ export async function editMemory(input: MemoryChanges) {
       });
     }
   });
+  await settleCare(input.petId).catch(console.warn);
   dataVersionStore.set(dataVersionStore.get() + 1);
 }

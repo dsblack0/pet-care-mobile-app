@@ -48,6 +48,7 @@ export default function InviteScreen() {
     selectedPetStore.set(id);
     setError(null);
     setSentTo(null);
+    setLatestCode(null);
     setResent([]);
   };
 

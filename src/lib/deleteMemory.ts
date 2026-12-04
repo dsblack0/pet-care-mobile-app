@@ -1,4 +1,5 @@
-import { doc, runTransaction, Timestamp } from "firebase/firestore";
+import { settleCare } from "@/lib/carePlanData";
+import { collection, doc, runTransaction, Timestamp } from "firebase/firestore";
 import { db } from "../../firebaseConfig";
 import { currentUserId } from "@/lib/auth";
 import { getChallengesForPet, getLevels, getMemoriesForPet } from "@/lib/db";
@@ -24,6 +25,7 @@ export async function deleteMemory(petId: string, memoryId: string) {
     ]);
     if (!memorySnapshot.exists()) throw new Error("Memory has already been deleted.");
     if (memorySnapshot.data().createdBy?.id !== currentUserId()) throw new Error("Only the person who posted this memory can delete it.");
+    if (memorySnapshot.data().petId?.id !== petId) throw new Error("Memory belongs to a different pet.");
     if (!petSnapshot.exists()) throw new Error("Pet not found.");
     const d = memorySnapshot.data();
     const points = Number(d.bonusPoints ?? 0);
@@ -36,7 +38,7 @@ export async function deleteMemory(petId: string, memoryId: string) {
     const totalPoints = Math.max(0, Number(petSnapshot.data().totalPoints ?? 0) - points + challengeDelta);
     const level = levelForTotal(levels, totalPoints);
     tx.delete(memoryRef);
-    tx.update(petRef, { totalPoints, level });
+    tx.update(petRef, { totalPoints, level, carePlanRevision: doc(collection(db,"memories")).id });
     for (const snapshot of challengeSnapshots) {
       if (!snapshot.exists() || snapshot.data().completionStatus === "cancelled") continue;
       const challenge = challenges.find((c) => c.challengeId === snapshot.id)!;
@@ -49,5 +51,6 @@ export async function deleteMemory(petId: string, memoryId: string) {
       });
     }
   });
+  await settleCare(petId).catch(console.warn);
   dataVersionStore.set(dataVersionStore.get() + 1);
 }

@@ -1,3 +1,6 @@
+import { CarePlanCard } from "@/components/pet/CarePlanCard";
+import { PetDeletion } from "@/components/pet/PetDeletion";
+import { isFamilyOwner, removeFamilyMember, leaveFamily, deletePetFamily, refreshAfterDeparture } from "@/lib/familyDeletion";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import type { ComponentProps } from "react";
@@ -12,6 +15,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { PetAvatar } from "@/components/pet/PetAvatar";
 import { HomeHeader } from "@/components/home/HomeHeader";
 import { ProgressBar } from "@/components/home/ProgressBar";
 import { SectionHeader } from "@/components/log/SectionHeader";
@@ -54,6 +58,10 @@ export default function FamilyScreen() {
   const dataVersion = dataVersionStore.useValue();
   const { pets, pet } = usePets();
   const petId = pet?.petId;
+  const [ownerPet, setOwnerPet] = useState<string | null>(null);
+  useEffect(() => { let active=true; setOwnerPet(null); if(petId) void isFamilyOwner(petId).then(ok=>{if(active && ok)setOwnerPet(petId);}).catch(console.warn); return ()=>{active=false;}; }, [petId,dataVersion]);
+  const owner = !!petId && ownerPet===petId;
+  const depart = async () => { const remaining=await refreshAfterDeparture(); router.replace(remaining ? "/" : "/start"); };
 
   useEffect(() => {
     if (!petId) return;
@@ -138,9 +146,7 @@ export default function FamilyScreen() {
             <SectionHeader title={`${pet.name}'s Family`} />
             <View style={[styles.card, styles.summary]}>
               <View style={styles.summaryTop}>
-                <View style={styles.summaryIcon}>
-                  <Ionicons name="people" size={24} color={colors.primary} />
-                </View>
+                <PetAvatar pet={pet} size={48} />
                 <View style={styles.flex}>
                   <Text style={styles.summaryTitle}>
                     A shared week with {pet.name}
@@ -166,12 +172,25 @@ export default function FamilyScreen() {
           </View>
 
           <View>
+            <View style={styles.sectionRow}>
+              <SectionHeader title={`${pet.name}'s Details`} />
+              <Pressable onPress={() => router.push("/family/edit-pet")}><Text style={styles.link}><Ionicons name="pencil" size={14} /> Edit</Text></Pressable>
+            </View>
+            <View style={[styles.card, styles.summary]}>
+              {[["Species", pet.species], ["Breed", pet.breed], ["Age", pet.age], ["Birthday", pet.birthday], ["Sex", pet.gender], ["Weight", pet.weight]].filter(([, value]) => value != null && value !== "").map(([label, value]) => (
+                <View key={label} style={styles.sectionRow}><Text style={styles.muted}>{label}</Text><Text style={styles.memberName}>{value}</Text></View>
+              ))}
+            </View>
+          </View>
+          <CarePlanCard petId={pet.petId} title={`${pet.name}’s Care Plan`}/>
+          <View>
             <SectionHeader
               title="Family members"
               hint={`${members.length} ${members.length === 1 ? "person" : "people"}`}
             />
             <View style={styles.card}>
               {members.map((m, i) => (
+                <View key={m.user.userId}>
                 <MemberRow
                   key={m.user.userId}
                   member={m}
@@ -181,6 +200,8 @@ export default function FamilyScreen() {
                   onNudge={() => nudge(m.user.userId)}
                   last={i === members.length - 1}
                 />
+                {owner && m.user.userId !== currentUserId() && <PetDeletion label="Remove member" title={`Remove ${m.user.name}?`} message={`They will lose access to ${pet.name}'s family. Previously shared memories, pictures and routes will remain. They need a new invitation to rejoin.`} action={async()=>{await removeFamilyMember(pet.petId,m.user.userId);}} />}
+                </View>
               ))}
             </View>
           </View>
@@ -245,6 +266,8 @@ export default function FamilyScreen() {
               ))}
             </View>
           </View>
+          {!owner && <PetDeletion button label="Leave family" title={`Leave ${pet.name}'s family?`} message="You will lose access to this family. Your previously shared memories, pictures and routes will remain. You need a new invitation to rejoin." action={async()=>{await leaveFamily(pet.petId);await depart();}} />}
+          {owner && <PetDeletion button label="Delete pet family" title={`Delete ${pet.name}'s family?`} message="This permanently removes the pet, memories, routes, challenges, rewards, schedules, memberships and invitations from Pawmily. Uploaded image files may remain in cloud storage. This cannot be undone." confirmation={pet.name} action={async(typed)=>{await deletePetFamily(pet.petId,typed);await depart();}} />}
         </ScrollView>
       )}
     </SafeAreaView>
