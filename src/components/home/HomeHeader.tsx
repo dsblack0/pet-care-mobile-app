@@ -30,6 +30,8 @@ type Props = {
   switchPet?: boolean;
   /** Show the Profile button (Home only). */
   showProfile?: boolean;
+  /** Show Help on Home, Family and User Profile only. */
+  showHelp?: boolean;
 };
 
 /**
@@ -52,6 +54,7 @@ export function HomeHeader({
   onBack,
   switchPet,
   showProfile = true,
+  showHelp = false,
 }: Props) {
   const [pickerOpen, setPickerOpen] = useState(false);
   // Pages without the switcher show their own name as a large title.
@@ -87,14 +90,16 @@ export function HomeHeader({
       </View>
 
       <View style={styles.actions}>
-        <Pressable
-          style={styles.circle}
-          onPress={() => router.push("/family/tutorials")}
-          accessibilityRole="button"
-          accessibilityLabel="Help"
-        >
-          <Ionicons name="help" size={20} color={colors.primary} />
-        </Pressable>
+        {showHelp && (
+          <Pressable
+            style={styles.circle}
+            onPress={() => router.push("/family/tutorials")}
+            accessibilityRole="button"
+            accessibilityLabel="Help"
+          >
+            <Ionicons name="help" size={20} color={colors.primary} />
+          </Pressable>
+        )}
         {(compact || showProfile) ? (
           <Pressable
             style={styles.circle}

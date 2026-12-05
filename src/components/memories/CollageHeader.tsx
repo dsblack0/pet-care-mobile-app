@@ -25,14 +25,6 @@ export function CollageHeader({ onBack }: Props) {
       <View style={styles.actions}>
         <Pressable
           style={styles.circle}
-          onPress={() => router.push("/family/tutorials")}
-          accessibilityRole="button"
-          accessibilityLabel="Help"
-        >
-          <Ionicons name="help" size={20} color={colors.primary} />
-        </Pressable>
-        <Pressable
-          style={styles.circle}
           onPress={() => router.push("/challenges/rewards")}
           accessibilityRole="button"
           accessibilityLabel="Rewards"

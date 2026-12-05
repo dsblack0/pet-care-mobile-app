@@ -214,6 +214,7 @@ export default function ProfileScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
       <HomeHeader
+        showHelp
         pet={pet}
         pets={pets}
         onSelectPet={(id) => selectedPetStore.set(id)}

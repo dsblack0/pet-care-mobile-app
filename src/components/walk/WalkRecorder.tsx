@@ -56,7 +56,7 @@ export function WalkRecorder({onCancel,onBack,onFinish,reference,selectedRoute,p
     <View style={{flexShrink:1}}><Text style={{fontSize:13,color:colors.textMuted,marginBottom:-2}} numberOfLines={1}>{reference?"Follow Route":"Record Walk"}</Text><Text style={headerStyles.title} numberOfLines={1}>{pet?.name ?? ""}</Text></View>
   </View>
   <View style={headerStyles.actions}>
-    <Pressable style={headerStyles.circle} onPress={()=>{onCancel();router.push('/family/tutorials');}} accessibilityRole="button" accessibilityLabel="Help"><Ionicons name="help" size={20} color={colors.primary}/></Pressable>
+    
     <Pressable style={headerStyles.circle} onPress={()=>{onCancel();router.push('/challenges/rewards');}} accessibilityRole="button" accessibilityLabel="Rewards"><Ionicons name="gift" size={18} color={colors.primary}/></Pressable>
     <Pressable style={headerStyles.circle} onPress={()=>{onCancel();router.push('/family/profile');}} accessibilityRole="button" accessibilityLabel="Profile"><Ionicons name="person" size={18} color={colors.primary}/></Pressable>
   </View>

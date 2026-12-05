@@ -122,6 +122,7 @@ export default function HomeScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
       <HomeHeader
+        showHelp
         pet={pet}
         pets={pets}
         onSelectPet={selectPet}
